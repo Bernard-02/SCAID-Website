@@ -231,7 +231,7 @@ user 2026-11-24：動態、入學各一個集合（「動態的資料庫，不�
 ## works（作品）— 單例
 
 前台：`pages/works.html`（user 2026-11-23，`js/modules/pages/works.js`）。兩個來源混在一起、每次進來順序都打亂：
-- **影片**＝這個單例的 `playlists`：貼 YouTube 播放清單網址（可以好幾個），前台用 YouTube Data API（`playlistItems.list`，key 在 `js/config/api.js YT_API_KEY`，沿用 SCCD 那支、靠網域白名單）拆成一支一支：縮圖、標題；私人／已刪除的不出。
+- **影片**＝這個單例的 `playlists`：貼 YouTube 播放清單網址（可以好幾個），前台用 YouTube Data API（`playlistItems.list`）拆成一支一支：縮圖、標題；私人／已刪除的不出。**2026-11-29 起 key 先拿掉了＝這格貼了也不出**，之後的接法見 `docs/ROADMAP.md`「YouTube 播放清單」。
 - **圖片**＝這個單例的 `images`（多圖，user 2026-11-24：「除了 yt playlist 也可以上傳多張照片」）：一次可以選很多張，上傳的檔放進檔案庫的資料夾「作品」（setup 設的欄位選項；只是放的地方，前台不看資料夾）；只收圖片檔；替代文字＝檔案的「描述」。
   原本是照名字抓「作品」資料夾裡的圖（12 的集合上限快滿了，省一張 junction 才沒開欄位；Public 的 `directus_folders` Read 就是那時開的，留著沒關）。
 - 單例還沒建、兩個都沒東西＝照舊顯示 HTML 的示意（Picsum 圖＋兩支 Blender 開放影片）。

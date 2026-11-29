@@ -69,6 +69,7 @@ const listId = (url) => String(url || '').match(/[?&]list=([\w-]+)/)?.[1];
 /** YouTube 播放清單 → 一支一支影片（一頁 50 支、跟 nextPageToken 抓完，最多 5 頁；私人／刪掉的沒有縮圖＝濾掉）。
  *  同一個分頁記住抓過的（sessionStorage，省 quota） @param {string} id @returns {Promise<Work[]>} */
 async function playlist(id) {
+  if (!YT_API_KEY) return [];   // key 先拿掉了（config/api.js）＝不打 API、後台貼的播放清單先不出
   const key = `scaid:yt2:${id}`;   // yt2：多了影片真正的比例（舊的那份全是 16:9）
   try { const s = sessionStorage.getItem(key); if (s) return JSON.parse(s); } catch {}
   try {

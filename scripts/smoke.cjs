@@ -2364,6 +2364,8 @@ const menuGo = async (page, href) => { await openMenu(page); await page.waitForT
     const w = await browser.newPage({ viewport: { width: 1280, height: 800 } });
     await watch(w);
     await w.addInitScript(() => { Math.random = () => 0; });   // 打亂固定成「整串往前轉一格」（Fisher–Yates 每次都抽到 0）＝斷言得出順序
+    // 正式的 YT_API_KEY 先拿掉了（2026-11-29）＝不抓播放清單；這段要量影片 → 給一支假的 key（Data API 下面也是假的）
+    await w.route(/\/js\/config\/api\.js/, async r => { const res = await r.fetch(); r.fulfill({ response: res, body: (await res.text()).replace("YT_API_KEY = ''", "YT_API_KEY = 'test'") }); });
     await w.route(/scaidcms\.usc\.edu\.tw\/items\/works/, r => r.fulfill({ headers: CORS, json: { data: { playlists: [{ url: 'https://www.youtube.com/playlist?list=PLaaa' },
       { url: 'https://www.youtube.com/watch?v=x&list=PLbbb' }, { url: 'https://youtube.com/playlist?list=PLaaa' }, { url: '' }],
       // 圖片欄位（files M2M，user 2026-11-24）：PDF 不是圖、檔案刪掉了（null）都不出
