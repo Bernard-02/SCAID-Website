@@ -119,9 +119,14 @@ async function fromCms() {
   return images.length + videos.length ? [...images, ...videos] : null;
 }
 
-/** 一個作品（兩種排法同一份標記，works.css 照排法、data-pos 擺）：大小＝--w／--h（沒寫寬高的檔當 16:9）；點的範圍＝蓋在上面的那顆鈕 @param {Work} it */
-const tile = (it) => `<div class="work" data-kind="${it.kind}"${it.vid ? ` data-vid="${esc(it.vid)}"` : ''} style="--w:${+it.w || 1600};--h:${+it.h || 900}">`
-  + `<img src="${esc(it.src)}" alt="${esc(it.title)}"${it.w && it.h ? ` width="${it.w}" height="${it.h}"` : ''}${it.kind === 'video' ? ' crossorigin="anonymous"' : ''} loading="lazy">`   // 影片的縮圖要讀像素量黑邊（bars）
+/** 圖照畫出來的大小跟後台要（user 2026-12-02：「作品圖應該改成webp了吧，還是很大的話，是不是要降解析度？」）：後台的檔已經是 WebP、檔案不大（平均 150KB），
+ *  大的是像素——長邊 2000，排在版面上只有幾百 px，手機一次解碼幾十張 2000px 的圖＝慢、圖一張一張跳出來。原檔不動（縮了就回不去）：
+ *  排在版面上的那張＝Directus 的 ?width=（第一次有人要才產生、之後後台自己存著），放大 dialog 才用原檔（data-full，下面 lightbox）。
+ *  W＝這次要多寬（內文欄寬 × 螢幕倍率，往上取到 200 的倍數＝後台不用每種螢幕各存一份）；圖本來就不比它寬＝直接用原檔 @param {Work} it @param {number} W */
+const sized = (it, W) => (it.kind === 'image' && W && +it.w > W ? `${it.src}?width=${W}&quality=80` : it.src);
+/** 一個作品（兩種排法同一份標記，works.css 照排法、data-pos 擺）：大小＝--w／--h（沒寫寬高的檔當 16:9）；點的範圍＝蓋在上面的那顆鈕 @param {Work} it @param {number} [W] */
+const tile = (it, W = 0) => `<div class="work" data-kind="${it.kind}"${it.vid ? ` data-vid="${esc(it.vid)}"` : ''} style="--w:${+it.w || 1600};--h:${+it.h || 900}">`
+  + `<img src="${esc(sized(it, W))}"${sized(it, W) !== it.src ? ` data-full="${esc(it.src)}"` : ''} alt="${esc(it.title)}"${it.w && it.h ? ` width="${it.w}" height="${it.h}"` : ''}${it.kind === 'video' ? ' crossorigin="anonymous"' : ''} loading="lazy">`   // 影片的縮圖要讀像素量黑邊（bars）
   + `<button type="button" class="work-hit">${it.kind === 'video' ? '<span class="icon icon-play" aria-hidden="true"></span>' : ''}</button></div>`;
 
 /** 打亂（Fisher–Yates；user：每次進來都不一樣） @template T @param {T[]} a */
@@ -237,7 +242,12 @@ export function initWorks() {
    *  背景的總覽不跟著捲（user 2026-11-27：「去掉那個打開lightbox時，後面的grid會自動對齊當前查看的圖片的效果」；11-24 做的是切一個就把那一個捲到畫面中間）
    *  @param {HTMLElement} w @param {MouseEvent} e */
   const lightbox = (w, e) => {
-    const ws = works(), items = ws.map(x => x.dataset.kind === 'video' && x.dataset.vid ? youtubeFrame(x.dataset.vid, x.querySelector('img')?.alt || 'YouTube') : x.querySelector('img'));
+    // 放大＝原檔（版面上那張是縮過的，上面 sized）：另做一個 img 指到原檔、給 dialog 複製；lazy＝還沒放進畫面不抓（一組幾十張不會一開就全抓）
+    const full = (/** @type {HTMLImageElement | null} */ g) => { if (!g?.dataset.full) return g;
+      const i = document.createElement('img'); i.loading = 'lazy'; i.alt = g.alt;
+      for (const a of ['width', 'height']) { const v = g.getAttribute(a); if (v) i.setAttribute(a, v); }
+      i.src = g.dataset.full; return i; };
+    const ws = works(), items = ws.map(x => x.dataset.kind === 'video' && x.dataset.vid ? youtubeFrame(x.dataset.vid, x.querySelector('img')?.alt || 'YouTube') : full(x.querySelector('img')));
     const shown = ws.filter((_, i) => items[i]);   // 跟 dialog 那一組同一個順序（沒圖的不在裡面）
     active = ws.indexOf(w);
     openFigure(items[active], e, /** @type {Element[]} */ (items.filter(Boolean)), (i) => { active = ws.indexOf(shown[i]); });
@@ -358,7 +368,8 @@ export function initWorks() {
   return fromCms().then(items => {
     if (!items || !list.isConnected) return;
     stopVideo();
-    list.innerHTML = shuffle(items).map(tile).join('');
+    const W = Math.min(2000, Math.max(600, Math.ceil(root.clientWidth * (devicePixelRatio || 1) / 200) * 200));   // 內文欄寬 × 螢幕倍率、取到 200 的倍數（上面 sized）
+    list.innerHTML = shuffle(items).map(it => tile(it, W)).join('');
     active = 0;
     render();
     watchBars();

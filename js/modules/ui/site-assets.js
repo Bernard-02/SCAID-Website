@@ -1,32 +1,21 @@
 /**
  * 網頁 icon ← 後台 site_icons（user 2026-11-24：「開一個資料夾，存放網頁的 icon」；照 SCCD site-assets.js，只有 icon、沒有游標）。
- * 本地 website-icons/ 是備援：先畫本地的，抓到後台＝掃 CSS 裡用到 website-icons/<key>.svg 的規則（.icon-X 的 --icon、音量拉桿的 mask…），
- * 同一個 selector 補一條換成後台那張、插在 head 最後（順序贏）。不用手寫 class ↔ 檔名的對照，CSS 加了新的 icon 自動跟上。
- * 抓不到／空的＝什麼都不做。後台換的圖要畫在跟原本一樣的框裡（--ar 寫在 icon.css，不跟著後台變）
+ * 圖只從後台來、repo 不放本地的（user 2026-12-02：「icon的話，反正就是抓後臺的，不要有本地的icon」——原本本地 website-icons/ 先畫、後台到了才換，
+ * 後台換過圖的那幾張每次進來都先閃一下舊的）：CSS 用到 icon 的地方寫 var(--i-<key>, var(--no-icon))（icon.css、chrome.css 的音量拉桿、page.css 的 chevron／share／doc／link），
+ * 這裡把後台每一筆定成 :root 的 --i-<key>。還沒抓到、抓不到、後台沒有那個 key＝不出（--no-icon＝全透明的遮罩）。
+ * 不存 localStorage：存了下次會先畫上次的＝後台換圖又先閃舊的。
+ * ponytail: icon 抓到是直接出現、不淡——進場動畫演完之前內容、底列都藏著，後台通常在那之前就回來了；要淡再加
  */
 import { CMS_API_BASE, assetUrl, fetchCmsJson } from '../../config/api.js';
 
 export async function initSiteIcons() {
   let rows;
   try { rows = await fetchCmsJson(`${CMS_API_BASE}/site_icons?fields=key,file&limit=-1`); } catch { return; }
-  const map = new Map((Array.isArray(rows) ? rows : []).filter(r => r?.key && r.file).map(r => [r.key, assetUrl(r.file)]));
-  if (!map.size) return;
-  const swap = (/** @type {string} */ v) => v.replace(/url\((['"]?)[^'")]*website-icons\/([\w-]+)\.svg\1\)/g, (m, _q, key) => (map.has(key) ? `url("${map.get(key)}")` : m));
-  let css = '';
-  for (const sheet of document.styleSheets) {
-    let rules;
-    try { rules = sheet.cssRules; } catch { continue; }   // 跨網域的（Google Fonts）讀不到
-    // ponytail: 只看最外層的規則（現在用到 icon 的都在最外層）；@media 裡面有用到再往下找、包回同一個條件
-    for (const r of rules) {
-      if (!(r instanceof CSSStyleRule) || !r.style.cssText.includes('website-icons/')) continue;
-      // 從 cssText 一條一條宣告找、不逐個屬性讀：簡寫裡有 var() 的（音量拉桿的 mask）拆開讀是空字串
-      const decl = r.style.cssText.split(';').map(d => [d, swap(d)]).filter(([d, n]) => n !== d).map(([, n]) => n.trim()).join(';');
-      if (decl) css += `${r.selectorText}{${decl}}`;
-    }
-  }
-  if (!css) return;
+  // key 只收英數、-、_（要寫進 CSS 的變數名）
+  const vars = (Array.isArray(rows) ? rows : []).filter(r => /^[\w-]+$/.test(r?.key || '') && r.file).map(r => `--i-${r.key}:url("${assetUrl(r.file)}")`);
+  if (!vars.length) return;
   const style = document.createElement('style');
   style.id = 'site-icons';
-  style.textContent = css;
+  style.textContent = `:root{${vars.join(';')}}`;
   document.head.append(style);
 }

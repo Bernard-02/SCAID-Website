@@ -17,7 +17,9 @@ export function initImgFade() {
       if (performance.now() - t0 > QUICK) { img.classList.add('img-fade'); getComputedStyle(img).opacity; }
       img.classList.remove('img-wait');
     };
-    img.addEventListener('load', done, { once: true });
+    // 載好（load）不等於畫得出來：大圖還要解碼，解碼完那一幀才看得到——作品頁的圖長邊 2000，手機上解碼比 0.4 秒的淡入還久＝淡入空跑完、圖才整張跳出來
+    // （user 2026-12-02：「作品的圖片還沒load完的話，就應該是要fade出來，不是直接pop出來」）→ 等 decode() 好了才開始淡；解不了（壞圖）照樣放出來
+    img.addEventListener('load', () => { if (img.decode) img.decode().then(done, done); else done(); }, { once: true });
     img.addEventListener('error', done, { once: true });
   };
   /** @param {Node} n */

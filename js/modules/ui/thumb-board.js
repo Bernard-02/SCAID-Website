@@ -26,10 +26,11 @@
  * 2026-11-22～23 的版本（2D 畫布切直條、每條擠 1.5 倍寬、毛玻璃 1.5px）被這版取代；2026-11-23～27 整個關著（main.js DECOR）。
  */
 import { prefersReducedMotion } from './reduce-motion.js';
-import { DUR } from './motion.js';
+import { DUR, IPAD, IPAD_MS } from './motion.js';
 
 // 有板子的縮圖：清單列（整列連結、摺疊、師資／合作企業不能點的那種列）裡有圖的縮圖；沒圖的佔位不做
-const THUMBS = ':is(a.item-row, .page-body summary.item-row, .item-list[data-cms] div.item-row) > .item-thumb:has(img), .profile-photo:has(img)';   // 老師詳細頁的照片也有（user 2026-11-27）
+// Hero 的圖也有（合作企業、課程；user 2026-12-02：「hero的圖片都加上中空板的效果吧」「跟老師的那個是一樣的」；cms-pages.js 包一層 div.page-hero-img＝畫布掛在裡面，同老師的照片）
+const THUMBS = ':is(a.item-row, .page-body summary.item-row, .item-list[data-cms] div.item-row) > .item-thumb:has(img), .profile-photo:has(img), .page-hero-img:has(img)';   // 老師詳細頁的照片也有（user 2026-11-27）
 const LOOP = 1.6;      // 一輪（3 條）多長＝幾個圖寬（user 2026-11-27：「板子的寬度都可以再大一點」；原本 1）
 const WMIN = 0.35;     // 一輪 3 條的寬＝各抽 WMIN～WMIN＋1 再照比例撐滿一個圖寬（WMIN 越小，寬窄差越多；0.35＝最寬最多約最窄的 3.9 倍）
 const GAP = 0.18;      // 條與條之間的空隙：每一格兩邊各讓出這一格寬的幾成（背景是 0.15～0.21 之間慢慢變）
@@ -39,7 +40,8 @@ const LINE_ON = 0.45;   // 雜訊高過多少才有線（0～1；越大，線越
 const PERIOD = 8;      // 流過一個圖寬幾秒（user 2026-11-27：「速度可以慢一點」3 → 5、「再慢一點」→ 8）
 const LINE_SPEED = 0.3;   // 分割線的線段上下滑多快（每秒幾段；一段＝圖高的 1／LINE_RES）
 const LINE_BLUR = 2.2;    // 分割線糊開多寬（裝置 px；原本亮線 0.8、暗線 1.2＝利的）
-const TEX_MAX = 512;      // 貼圖的長邊最多幾 px（後台的原圖長邊 2000，縮圖只顯示一兩百 px＝上傳原圖白佔 GPU 記憶體）
+const TEX_MAX = 512;      // 貼圖的長邊最多幾 px（後台的原圖長邊 2000，縮圖只顯示一兩百 px＝上傳原圖白佔 GPU 記憶體）；畫得比它大的圖（Hero）照畫出來的大小、最多 TEX_TOP
+const TEX_TOP = 2048;
 // 原圖先藏著（.has-board，page.css）、板子第一次畫出來才出現（user 2026-11-28：「師資照片進場還是先會閃一下原圖再疊filter…能不能先loading filter 後再進照片」）：
 // 建板子到畫出來超過 QUICK＝網站的 fade 淡進來（同 img-fade.js：快取裡的直接出）；貼圖 WAIT 內還沒到（網路慢）／載不到＝照常露出原圖，之後到了＝直接蓋上、不淡（淡的話會跟露著的原圖疊在一起）
 const QUICK = 100, WAIT = 3000;
@@ -60,6 +62,7 @@ uniform float uPx;
 uniform float uLineRes;
 uniform float uLineOn;
 uniform float uLineBlur;
+uniform vec4 uCrop;   // 貼圖取哪一塊（寬高各佔幾成、從哪裡起）：object-fit: cover 的圖（Hero）框比圖扁＝只看得到中間一段；其他＝整張
 varying vec2 vUv;
 float hash(float n) { return fract(sin(n) * 43758.5453); }
 float noise(float t) { float i = floor(t), f = fract(t); return mix(hash(i), hash(i + 1.0), f * f * (3.0 - 2.0 * f)); }
@@ -75,7 +78,7 @@ void main() {
       if (x >= bl && x < br) { uv.x -= (br - bl) * uLoop * uShift * (mod(float(i), 2.0) < 1.0 ? 1.0 : -1.0); edge = min(x - bl, br - x) * uLoop / uPx; id = k * 7.0 + float(i) * 2.0 + (x - bl < br - x ? 0.0 : 1.0); }
     }
   }
-  vec3 col = texture2D(uImg, clamp(1.0 - abs(1.0 - abs(uv)), 0.0, 1.0)).rgb;
+  vec3 col = texture2D(uImg, clamp(1.0 - abs(1.0 - abs(uv)), 0.0, 1.0) * uCrop.xy + uCrop.zw).rgb;
   float drift = uTime * uLineSpeed * (hash(id * 1.3 + uSeed) < 0.5 ? -1.0 : 1.0) * (0.6 + 0.8 * hash(id * 2.1 + uSeed));   // 線段上下滑（每條邊各自的方向、快慢）
   float on = smoothstep(uLineOn - 0.08, uLineOn + 0.08, noise(vUv.y * uLineRes + hash(id + uSeed) * 97.0 + drift));   // 這一段有沒有線（斷斷續續）
   float hi = exp(-pow(edge / uLineBlur, 2.0)) * on, lo = exp(-pow((edge - 1.6 * uLineBlur) / (1.4 * uLineBlur), 2.0)) * on;   // 邊上的亮線、內側的暗線（寬照 uLineBlur 攤開＝帶一點糊）
@@ -108,7 +111,8 @@ function gl() {
 
 /** 圖的貼圖（同一個網址共用；載好才有 tex、載不到＝failed） @type {Map<string, { tex: WebGLTexture | null, failed: boolean }>} */
 const textures = new Map();
-function textureOf(/** @type {string} */ src) {
+/** @param {string} src @param {{ w: number, h: number, cover: boolean }} [need] 這張圖在畫面上的框（裝置 px）：畫得比 TEX_MAX 大的照它留解析度 */
+function textureOf(src, need) {
   let t = textures.get(src);
   if (t) return t;
   textures.set(src, t = { tex: null, failed: false });
@@ -117,8 +121,9 @@ function textureOf(/** @type {string} */ src) {
   im.crossOrigin = 'anonymous';
   im.onerror = () => { entry.failed = true; if (!raf && shown.size) raf = requestAnimationFrame(frame); };
   im.onload = () => {
-    // 先縮到長邊 TEX_MAX 再上傳
-    const k = Math.min(1, TEX_MAX / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas');
+    // 先縮到長邊 TEX_MAX 再上傳；畫出來比它大的（Hero：整個內文欄寬）＝照畫出來的大小（cover 的圖要蓋滿框＝照比較大的那個倍率）
+    const long = Math.max(im.naturalWidth, im.naturalHeight), fit = need ? (need.cover ? Math.max : Math.min)(need.w / im.naturalWidth, need.h / im.naturalHeight) : 0;
+    const k = Math.min(1, Math.min(TEX_TOP, Math.max(TEX_MAX, long * fit)) / long), c = document.createElement('canvas');
     c.width = Math.max(1, Math.round(im.naturalWidth * k)); c.height = Math.max(1, Math.round(im.naturalHeight * k));
     c.getContext('2d')?.drawImage(im, 0, 0, c.width, c.height);
     const g = G.gl, tex = g.createTexture();
@@ -133,41 +138,55 @@ function textureOf(/** @type {string} */ src) {
 }
 
 /** 一張縮圖的板子（縮圖一出現就建）
- *  @typedef {{ thumb: HTMLElement, img: HTMLImageElement, row: HTMLElement, canvas: HTMLCanvasElement, ctx: CanvasRenderingContext2D, dir: number, seed: number, at: string, t0: number, timer: number }} Board */
-/** @type {WeakMap<Element, Board>} */
+ *  @typedef {{ thumb: HTMLElement, img: HTMLImageElement, row: HTMLElement, canvas: HTMLCanvasElement, ctx: CanvasRenderingContext2D, dir: number, seed: number, at: string, t0: number, timer: number, need: { w: number, h: number, cover: boolean }, place: Place | null }} Board
+ *  @typedef {{ left: number, top: number, width: number, height: number, crop: number[], unit: number }} Place */
+/** 縮圖 → 它的板子；那一列也指到同一塊（ResizeObserver 盯的是縮圖和列） @type {WeakMap<Element, Board>} */
 const boards = new WeakMap();
 /** 捲進畫面裡的（要畫的） @type {Set<Board>} */
 const shown = new Set();
-let raf = 0;
+let raf = 0, drewAt = 0;
+// 位置（placeOf：畫布擺哪、多大、cover 的圖取哪一塊、板條照多寬算）量一次記在 board.place，版面變了才重量（2026-12-02；原本每一張每一幀量一次＝
+// 每幀強制重算樣式：師資頁量到每秒 500 多次 getBoundingClientRect、100 多次 getComputedStyle）。畫布是掛在列裡的＝捲動不會讓它跑掉。
+// 版面變了＝縮圖或那一列的大小變了（視窗寬、斷點、換語言字的行數變、字體載進來；ResizeObserver）、圖載好了（比例、cover 取哪一塊才知道）、捲進畫面的那一下、視窗 resize
+/** @param {Board | undefined} b */
+const stale = (b) => { if (!b) return; b.place = null; if (!raf && shown.has(b)) raf = requestAnimationFrame(frame); };   // 迴圈停著（減少動態）＝叫起來重畫一次
 
 /** 縮圖裡真的看得到的那張圖（object-fit: contain／scale-down 之後、照 object-position 擺），座標相對那一列 @param {Board} b */
 function placeOf(b) {
   const { img, row } = b, r = img.getBoundingClientRect(), o = row.getBoundingClientRect(), cs = getComputedStyle(img);
-  let w = r.width, h = r.height, x = 0, y = 0;
+  let w = r.width, h = r.height, x = 0, y = 0, crop = [1, 1, 0, 0];
+  const pos = () => cs.objectPosition.split(' ').map(v => (parseFloat(v) || 0) / 100);   // ponytail: 只認 %（全站都是 %／left、bottom 這種關鍵字＝算成 %）
   if (/contain|scale-down/.test(cs.objectFit) && img.naturalWidth && img.naturalHeight) {
     const s = Math.min(r.width / img.naturalWidth, r.height / img.naturalHeight, cs.objectFit === 'scale-down' ? 1 : Infinity);
     w = img.naturalWidth * s; h = img.naturalHeight * s;
-    const [px, py] = cs.objectPosition.split(' ').map(v => (parseFloat(v) || 0) / 100);   // ponytail: 只認 %（全站都是 %／left、bottom 這種關鍵字＝算成 %）
+    const [px, py] = pos();
     x = (r.width - w) * px; y = (r.height - h) * py;
+  } else if (cs.objectFit === 'cover' && img.naturalWidth && img.naturalHeight) {
+    // cover（Hero）：畫布＝整個框，貼圖只取看得到的那一塊（shader 的 uCrop）；貼圖的 y 是反的（UNPACK_FLIP_Y）＝從底下算
+    const s = Math.max(r.width / img.naturalWidth, r.height / img.naturalHeight), vw = r.width / (img.naturalWidth * s), vh = r.height / (img.naturalHeight * s), [px, py] = pos();
+    crop = [vw, vh, (1 - vw) * px, (1 - vh) * (1 - py)];
   }
-  return { left: r.left - o.left + x, top: r.top - o.top + y, width: w, height: h };
+  // unit＝板條照多寬的圖算（px；Hero＝老師那張照片的寬，page.css --board-unit）；沒設（縮圖、照片）＝0＝照這張圖自己的寬
+  return { left: r.left - o.left + x, top: r.top - o.top + y, width: w, height: h, crop, unit: parseFloat(cs.getPropertyValue('--board-unit')) || 0 };
 }
 
-/** 隔著板子畫一次（t 秒）；回傳畫出來了沒（貼圖還沒到＝沒有） @param {Board} b @param {number} t @param {{ left: number, top: number, width: number, height: number }} at 這一幀先量好的位置 */
+/** 隔著板子畫一次（t 秒）；回傳畫出來了沒（貼圖還沒到＝沒有） @param {Board} b @param {number} t @param {Place} at 這一幀先量好的位置 */
 function draw(b, t, at) {
   const G = gl(), dpr = devicePixelRatio || 1;
   const key = `left:${at.left}px;top:${at.top}px;width:${at.width}px;height:${at.height}px`;
   if (key !== b.at) { b.canvas.style.cssText = b.at = key; }   // 位置沒變不寫
   const cw = Math.max(1, Math.round(at.width * dpr)), ch = Math.max(1, Math.round(at.height * dpr));
   if (b.canvas.width !== cw || b.canvas.height !== ch) { b.canvas.width = cw; b.canvas.height = ch; }
-  const tx = textureOf(b.img.currentSrc || b.img.src), tex = G && tx.tex;
+  const tx = textureOf(b.img.currentSrc || b.img.src, b.need), tex = G && tx.tex;
   if (!G || !tex) { b.ctx.clearRect(0, 0, cw, ch); if (tx.failed) { clearTimeout(b.timer); b.thumb.classList.remove('has-board'); } return tx.failed; }   // 貼圖還沒載好＝透明（原圖藏著）；載不到＝露出原圖
   const g = G.gl;
   // 共用的畫布只長不縮（每張縮圖比例不同，照每張改大小＝每畫一張就重配一次）：畫在左下角那一塊（GL 的原點在左下）、貼的時候切那一塊
   if (G.canvas.width < cw || G.canvas.height < ch) { G.canvas.width = Math.max(G.canvas.width, cw); G.canvas.height = Math.max(G.canvas.height, ch); }
   g.viewport(0, 0, cw, ch);
   g.bindTexture(g.TEXTURE_2D, tex);
-  g.uniform1f(G.u('uFlow'), b.dir * t / PERIOD); g.uniform1f(G.u('uTime'), t); g.uniform1f(G.u('uLineSpeed'), LINE_SPEED); g.uniform1f(G.u('uLoop'), LOOP); g.uniform1f(G.u('uGap'), GAP); g.uniform1f(G.u('uShift'), SHIFT); g.uniform1f(G.u('uMin'), WMIN); g.uniform1f(G.u('uSeed'), b.seed); g.uniform1f(G.u('uPx'), 1 / cw); g.uniform1f(G.u('uLineRes'), LINE_RES); g.uniform1f(G.u('uLineOn'), LINE_ON); g.uniform1f(G.u('uLineBlur'), LINE_BLUR);   // 照全站的時鐘一直在流
+  // Hero 跟老師的照片一樣（user 2026-12-02：「應該要跟師資的那個一樣，比照那個」）：一輪多長、流多快、分割線一段多長都換算成照片的寬（kx、ky＝照片佔這張圖寬、高的幾成的倒數）；其他＝1
+  const kx = at.unit ? at.unit / at.width : 1, ky = at.unit ? at.height / at.unit : 1;
+  g.uniform1f(G.u('uFlow'), b.dir * t / PERIOD * kx); g.uniform1f(G.u('uTime'), t); g.uniform1f(G.u('uLineSpeed'), LINE_SPEED); g.uniform1f(G.u('uLoop'), LOOP * kx); g.uniform1f(G.u('uGap'), GAP); g.uniform1f(G.u('uShift'), SHIFT); g.uniform1f(G.u('uMin'), WMIN); g.uniform1f(G.u('uSeed'), b.seed); g.uniform1f(G.u('uPx'), 1 / cw); g.uniform1f(G.u('uLineRes'), LINE_RES * ky); g.uniform1f(G.u('uLineOn'), LINE_ON); g.uniform1f(G.u('uLineBlur'), LINE_BLUR); g.uniform4f(G.u('uCrop'), at.crop[0], at.crop[1], at.crop[2], at.crop[3]);   // 照全站的時鐘一直在流
   g.drawArrays(g.TRIANGLE_STRIP, 0, 4);
   b.ctx.clearRect(0, 0, cw, ch);
   b.ctx.drawImage(G.canvas, 0, G.canvas.height - ch, cw, ch, 0, 0, cw, ch);
@@ -186,16 +205,18 @@ function draw(b, t, at) {
 /** @param {number} ts */
 function frame(ts) {
   raf = 0;
+  if (IPAD.matches && ts - drewAt < IPAD_MS) { raf = requestAnimationFrame(frame); return; }   // iPad 一秒最多畫 30 張（motion.js IPAD）
+  drewAt = ts;
   const still = prefersReducedMotion(), t = still ? 0 : ts / 1000;   // 減少動態＝停住不流
   for (const b of shown) if (!b.canvas.isConnected) shown.delete(b);
-  const at = [...shown].map(placeOf);   // 先全部量完再一起寫（量一張寫一張＝每張都強制重排一次）
+  for (const b of shown) b.place ??= placeOf(b);   // 版面變過的才量（stale）；先全部量完再一起寫（量一張寫一張＝每張都強制重排一次）
   let ready = true;
-  [...shown].forEach((b, i) => { ready = draw(b, t, at[i]) && ready; });
+  for (const b of shown) ready = draw(b, t, /** @type {Place} */ (b.place)) && ready;
   if (shown.size && (!still || !ready)) raf = requestAnimationFrame(frame);   // 減少動態：都畫出來了就停（位置變了靠 IntersectionObserver 叫回來）
 }
 
-/** 縮圖一出現就建板子（還不畫：捲進畫面才畫） @param {HTMLElement} thumb @param {IntersectionObserver} io */
-function build(thumb, io) {
+/** 縮圖一出現就建板子（還不畫：捲進畫面才畫） @param {HTMLElement} thumb @param {IntersectionObserver} io @param {ResizeObserver} ro */
+function build(thumb, io, ro) {
   if (boards.get(thumb)?.canvas.isConnected || !gl()) return;   // 詳細頁重畫照片（innerHTML 換掉）＝畫布跟著沒了、重建
   const img = thumb.querySelector('img'), row = /** @type {HTMLElement | null} */ (thumb.closest('.item-row') || thumb);   // 詳細頁的照片不在列裡＝畫布掛在照片框自己裡面
   const canvas = document.createElement('canvas'), ctx = canvas.getContext('2d');
@@ -205,20 +226,27 @@ function build(thumb, io) {
   // 放列裡最前面、絕對定位：.item-row:has(> .item-thumb) > :last-child 那條要的還是文字那欄
   row.prepend(canvas);
   thumb.classList.add('has-board');
-  boards.set(thumb, { thumb, img, row, canvas, ctx, dir: Math.random() < 0.5 ? -1 : 1, seed: Math.random() * 1000, at: '', t0: performance.now(),
-    timer: window.setTimeout(() => { if (!canvas.classList.contains('is-on')) thumb.classList.remove('has-board'); }, WAIT) });   // 這張圖的板子往哪流、寬窄怎麼抽：之後固定
-  textureOf(img.currentSrc || img.src);
+  const box = img.getBoundingClientRect(), dpr = devicePixelRatio || 1, need = { w: box.width * dpr, h: box.height * dpr, cover: getComputedStyle(img).objectFit === 'cover' };
+  /** @type {Board} */
+  const board = { thumb, img, row, canvas, ctx, need, place: null, dir: Math.random() < 0.5 ? -1 : 1, seed: Math.random() * 1000, at: '', t0: performance.now(),
+    timer: window.setTimeout(() => { if (!canvas.classList.contains('is-on')) thumb.classList.remove('has-board'); }, WAIT) };   // 這張圖的板子往哪流、寬窄怎麼抽：之後固定
+  boards.set(thumb, board); boards.set(row, board);
+  textureOf(img.currentSrc || img.src, need);
   io.observe(thumb);
+  ro.observe(thumb); if (row !== thumb) ro.observe(row);   // 大小變了＝位置重量（上面 stale）
+  img.addEventListener('load', () => stale(board));
 }
 
 export function initThumbBoard() {
   const main = document.getElementById('page-content');
   if (!main) return;
   const io = new IntersectionObserver((es) => {
-    for (const e of es) { const b = boards.get(e.target); if (!b) continue; if (e.isIntersecting) shown.add(b); else shown.delete(b); }
+    for (const e of es) { const b = boards.get(e.target); if (!b) continue; if (e.isIntersecting) { b.place = null; shown.add(b); } else shown.delete(b); }   // 進畫面的那一下重量一次（不在畫面裡的時候變過的也對得回來）
     if (shown.size && !raf) raf = requestAnimationFrame(frame);
   });
-  const scan = () => main.querySelectorAll(THUMBS).forEach((t) => build(/** @type {HTMLElement} */ (t), io));
+  const ro = new ResizeObserver((es) => { for (const e of es) stale(boards.get(e.target)); });
+  window.addEventListener('resize', () => shown.forEach(stale));
+  const scan = () => main.querySelectorAll(THUMBS).forEach((t) => build(/** @type {HTMLElement} */ (t), io, ro));
   scan();
   // 換頁、後台渲染的清單晚到＝新的縮圖（自己插的畫布不算）
   new MutationObserver((ms) => { if (ms.some(m => [...m.addedNodes].some(n => n instanceof Element && !n.classList.contains('thumb-board')))) scan(); }).observe(main, { childList: true, subtree: true });

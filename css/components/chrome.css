@@ -64,16 +64,22 @@
      ── */
   .site-logo {
     --u: calc(var(--logo-w) / var(--logo-vb-w));
+    --logo-h: calc(var(--u) * (var(--logo-stroke-vb-h) + (var(--logo-vb-h) - var(--logo-stroke-vb-h)) * var(--tall, 0)));
     position: fixed;
     z-index: 30;
-    left: 50%;
-    top: var(--logo-top, 0);
+    /* 置中不用 transform（user 2026-12-02：「logo在做覆蓋的動畫時…目前看上下好像會有pixel的模糊」）：原本 left 50%＋translate(-50%)、首頁再 translateY(-50%)＝
+       位移是小數 px（手機 −140.25、首頁 −35.11），整個 logo 那一層被挪了不到一個像素＝每條邊都糊成兩列（Edge 量首頁的帶：上下緣各兩列半透明 0.1／0.6）。
+       帶、骨牌、直條本來就是實心的方塊，換成 SVG 放在同一個位置一樣會糊。改成用 left／top／margin 排＝瀏覽器把每一塊的邊對到實體像素上＝利的。
+       --logo-c＝在畫面正中幾成（首頁未展開 1、其他 0；home.css）：註冊成數字（檔尾）、只有它過場（上移到頂、移回正中）；
+       高跟著 --tall 每幀變（logo.js）時 margin 馬上跟、不過場＝帶照舊從中間往上下長（原本靠 translateY(-50%) 自己跟） */
+    left: calc(50% - var(--logo-w) / 2);
+    top: calc(var(--logo-c) * 50%);
+    margin-top: calc(var(--logo-c) * var(--logo-h) / -2);
     width: var(--logo-w);
-    height: calc(var(--u) * (var(--logo-stroke-vb-h) + (var(--logo-vb-h) - var(--logo-stroke-vb-h)) * var(--tall, 0)));
-    transform: var(--logo-tf, translateX(-50%));
+    height: var(--logo-h);
     display: block;
     color: var(--theme-fg);
-    transition: top var(--dur-slow) var(--ease-standard), transform var(--dur-slow) var(--ease-standard);
+    transition: --logo-c var(--dur-slow) var(--ease-standard);
   }
   /* logo 背後的毛玻璃（類 iOS，user 2026-11-18：只要 logo 邊緣、不要整條頂部）：logo 外擴 --f、四邊都羽化（user 2026-11-21；原本上緣不羽化，
      首頁 logo 在畫面正中時上緣是一條硬邊）。羽化寬 --w 從外緣往內算、比 --f 寬＝伸進 logo 裡（外擴小、羽化長，user 2026-11-18）。
@@ -189,29 +195,36 @@
      照 Logo Text.svg 量的＝英文那行（含 O 的上下溢出）高 25、英文底到中文頂 18.94、中文那行 26.93，合起來 70.87≈一個骨牌高 → 英文的頂對左骨牌的頂（同那張圖）。
      下面兩個 margin 由行框推到筆畫（Edge 量，line-height 1：基準線在行框頂下 0.885em，英文筆畫頂在基準線上 0.762em、中文 0.847em）：
      英文 −(0.885 − 0.762) × 31.1＝−3.83；中文行框頂＝25 + 18.94 − (0.885 − 0.847) × 29.2＝42.83，扣掉英文行框的底（−3.83 + 31.1）＝15.56。換字體要重量 */
+  /* 字排在 viewBox 的單位上（1px＝1 個單位）、再整個縮成 --u（user 2026-12-02：「這個文字在做切換動畫的覆蓋時，會發現中文好像會有下面一點沒蓋到」）：
+     原本字級直接寫 --u × 幾＝手機上只有十幾 px，行框裡基準線的位置被捨到整數 px＝中文那行隨畫面寬上下差到 1px（2 個多單位；Edge 量：寬 375 筆畫底 68.6、
+     390 是 70.5、412 是 71.4＝掉到帶（0～70）外面）。排在 31／29px 上再縮＝每個寬度位置都一樣。--s＝--u 是幾 px（長度除不出純數字 → tan(atan2())）。
+     中文那行再往上 1.5：筆畫最低的字（蘋、盆）底在 68.9＝帶的最後一列（不滿一個像素、半透明）以上——照圖是 15.56、底 70.4 */
   .logo-word {
     position: absolute;
     left: calc(var(--u) * var(--x, 0));
     top: calc(var(--u) * var(--logo-stroke-vb-h) / 2);
-    transform: translateY(-50%);
-    font-size: calc(var(--u) * 33.28 / 1.07);
+    --s: tan(atan2(var(--u), 1px));
+    transform-origin: 0 0;
+    transform: scale(var(--s)) translateY(-50%);
+    font-size: calc(33.28px / 1.07);
     line-height: 1;
     white-space: nowrap;
     text-transform: uppercase;
     opacity: 0;
   }
-  .logo-word .is-zh { font-size: calc(var(--u) * 29.2); }   /* Regular（user 2026-12-02：「這邊的logo，中文不需要是粗的」；原本 Medium） */
-  .logo-word.is-two { top: 0; transform: none; }
+  .logo-word .is-zh { font-size: 29.2px; }   /* Regular（user 2026-12-02：「這邊的logo，中文不需要是粗的」；原本 Medium） */
+  .logo-word.is-two { top: 0; transform: scale(var(--s)); }
   .logo-word.is-two > span { display: block; }
-  .logo-word.is-two > :first-child { margin-top: calc(var(--u) * -3.83); }
-  .logo-word.is-two > .is-zh { margin-top: calc(var(--u) * 15.56); }
+  .logo-word.is-two > :first-child { margin-top: -3.83px; }
+  .logo-word.is-two > .is-zh { margin-top: 14.06px; }
   .logo-ruler { left: 0; visibility: hidden; pointer-events: none; }
   /* 底列的骨牌鈕（menu、右下角右圖）＝沒圖的佔位那排直條在框裡跑（user 2026-12-02：「這個menu的btn，改成我們設計的placeholder（marquee在跑的那個）」；
      直條畫在 page.css 佔位那條、.bar-rect::before）；hover／鍵盤聚焦／選單開著＝抓最靠近正中的那根、拉寬到整格（.bar-grab，chrome.js syncGrab）。
      原本＝實心骨牌、hover／開著中央的圓孔淡出來（--hole，2026-11-18～12-01） */
   .bar-grab { position: absolute; top: 0; bottom: 0; left: 0; background: currentColor; }
-  /* 手機右圖 dialog 裡那顆關閉鈕＝開著的樣子（同 menu 開著）：直接是拉寬好的整格、不跑 */
-  .figure-obj-close .bar-rect { background: currentColor; }
+  /* 手機右圖 dialog 裡那顆關閉鈕＝只是可以點的範圍、自己不畫：看到的是底下底列那顆（.figure-btn，dialog 開著留著、不糊，見下面 .is-object 那幾條），
+     開＝抓直條拉寬到整格、關＝倒著縮回去，同 menu 鈕（chrome.js syncGrab；user 2026-12-02：「ASCII在打開的時候，btn應該跟menu的做法一樣，反向動畫也是」。
+     原本這顆直接是整格實心、跟著 dialog 淡進淡出，底列那顆淡掉） */
   .figure-obj-close .bar-rect::before { content: none; }
 
   /* ── 選單：透明、固定寬 --menu-w；預設滑出左側。照 user 截圖：主選單在上、次選單＋語言鈕推到底，字級同底列 ── */
@@ -413,10 +426,13 @@
     /* 手機的選單字級 lg（user 2026-11-25：「手機上 menu 的大小改成 lg」；全螢幕的選單＝字可以大一階。桌面照舊 md；
        11-22 定的是手機跟 PC 同一階 md——這裡是 user 點名的例外） */
     .site-menu { width: 100%; @apply text-lg; }
+    /* 手機的選單進出場＝只淡、不滑（user 2026-12-02：「手機的menu在打開的時候用fade就好了，不需要是位移」；桌面照舊從左邊滑進來＋淡）＝網站的 fade（淡＋糊），
+       淡完才藏（visibility 等 --dur-fade；打開那條的 transition-delay: 0s 照舊蓋掉）。chrome.js／router.js 等選單收完的時間（--dur-medium）比它長＝夠 */
+    .site-menu { transform: none; transition: var(--transition-fade), visibility 0s linear var(--dur-fade); }
     html.menu-open { --shift: 0px; }
     /* 首頁正中的 logo、play 鈕也是首頁的內容（user 2026-11-24：原本清楚地疊在全螢幕的選項上）→ 選單開著同 #page-content、動態模糊＋疊 60% 白；
        play 不吃指標＝按下去落在底列本身＝只收選單（chrome.js，同動態）。logo 到頂了（展開動態）＝同別頁照常清楚。logo 原本的位移過場要一起寫 */
-    body[data-page="index"] .site-logo { transition: top var(--dur-slow) var(--ease-standard), transform var(--dur-slow) var(--ease-standard), var(--transition-fade); }
+    body[data-page="index"] .site-logo { transition: --logo-c var(--dur-slow) var(--ease-standard), var(--transition-fade); }
     html.menu-open:not(.news-open) body[data-page="index"] .site-logo { filter: blur(var(--blur)); opacity: 0.4; }
   }
   /* 橫向手機的選單＝分欄（user 2026-12-02：「這個menu打開的時候，應該是分col的排版，不是一個col排到底」——畫面矮、一欄排不完）：4 欄 × 3 列＝
@@ -609,6 +625,12 @@
      正中、右邊照舊收起來：‹ X ›、音量、全螢幕、手機 object 的關閉鈕就在那兩個位置 */
   html:has(#figure-dialog[open]:not(.is-closing)) .site-bar { filter: blur(var(--blur)); opacity: 0.4; }
   html:has(#figure-dialog[open]:not(.is-closing)) .site-bar > :not(.bar-left) { opacity: 0; }
+  /* 手機的右圖 object（.is-object）：右下角那顆鈕留著、不糊（開著的樣子＝整格，上面 .figure-obj-close 那段）→ 模糊＋疊白改掛在左邊那組上：
+     掛在整條底列上的話這顆也跟著糊 */
+  .bar-left { transition: var(--transition-fade); }
+  html:has(#figure-dialog.is-object[open]:not(.is-closing)) .site-bar { filter: none; opacity: 1; }
+  html:has(#figure-dialog.is-object[open]:not(.is-closing)) .site-bar > .bar-left { filter: blur(var(--blur)); opacity: 0.4; }
+  html:has(#figure-dialog.is-object[open]:not(.is-closing)) .site-bar > .figure-btn { opacity: 1; }
   .figure-dialog[open] { display: block; animation: fade-in var(--dur-fade) var(--ease-standard); }
   .figure-dialog.is-closing { opacity: 0; filter: blur(var(--blur)); }
   /* 內容＋控制列（全螢幕的那一塊，header.html）：撐滿 dialog，內容貼著 --top-h 那條線、左右置中 */
@@ -631,7 +653,7 @@
   /* 關燈／開燈（chrome.js lights）、首頁 → 作品頁（logo 在上移，chrome.js syncPageTheme）：背景跟 logo 的顏色一起過場（user 2026-11-23：「背景跟 logo 同時開始動畫，logo fade 成白色」），時長同 logo 上移；
      不走整張交叉淡化（fadeSwap）——logo 同時在上移，交叉淡化會疊出兩個。.site-logo 原本的 top／transform 過場（上面那條）要一起寫 */
   html.is-lights, html.is-lights body { transition: background-color var(--dur-slow) var(--ease-standard), color var(--dur-slow) var(--ease-standard); }   /* color：底列的鈕吃 body 的字色（首頁 → 作品頁那時底列看得到） */
-  html.is-lights .site-logo { transition: top var(--dur-slow) var(--ease-standard), transform var(--dur-slow) var(--ease-standard), color var(--dur-slow) var(--ease-standard); }
+  html.is-lights .site-logo { transition: --logo-c var(--dur-slow) var(--ease-standard), color var(--dur-slow) var(--ease-standard); }
   /* 右圖的 object（手機）：方形塞進框。照片（相簿、封面、截圖、作品）照原比例＝page.css 那條（跟右圖那格共用的底在那裡）。影片（YouTube、直連的檔）：16:9 */
   .figure-dialog-body > :not(img) { width: min(var(--fig-w), var(--fig-h)); }
   .figure-dialog-body > :is(iframe, video) { display: block; border: 0; aspect-ratio: 16 / 9; width: var(--vid-w); object-fit: contain; }
@@ -705,8 +727,8 @@
   .media-vol-bars::before {
     content: ''; position: absolute; inset: 0;
     background: linear-gradient(to right, currentColor calc(var(--level) * 10.223 * var(--u)), rgb(var(--theme-fg-rgb), 0.3) 0);
-    -webkit-mask: url('../website-icons/volume.svg') calc(7.223 * var(--u)) center / calc((var(--bars) * 10.223 - 7.223) * var(--u)) auto no-repeat;
-            mask: url('../website-icons/volume.svg') calc(7.223 * var(--u)) center / calc((var(--bars) * 10.223 - 7.223) * var(--u)) auto no-repeat;
+    -webkit-mask: var(--i-volume, var(--no-icon)) calc(7.223 * var(--u)) center / calc((var(--bars) * 10.223 - 7.223) * var(--u)) auto no-repeat;
+            mask: var(--i-volume, var(--no-icon)) calc(7.223 * var(--u)) center / calc((var(--bars) * 10.223 - 7.223) * var(--u)) auto no-repeat;
   }
   /* 喇叭 → 第一根直條＝看起來半個 --bar-gap（user 2026-11-25：「音量跟bar之間只需要是這個gap的一半」＝同一組、比鈕跟鈕之間近；
      11-24 一度統一成一個 bar gap：「這個 lightbox 打開的 icon 之間的 gap 都統一吧」）。最後一根 → 全螢幕照舊一個 bar gap（.figure-ctrl 的 gap）。
@@ -785,6 +807,8 @@
 }
 
 /* 選單捲動框兩端開了幾成（--st／--sb，nav）、每一項在那段裡走了幾成（--et／--eb，li）：註冊成數字，scroll-driven 才補得了間、calc 才乘得了（.site-menu-nav） */
+/* logo 在畫面正中幾成（.site-logo 的 top／margin-top；首頁未展開＝1）：註冊成數字＝過場補得了間 */
+@property --logo-c { syntax: '<number>'; inherits: true; initial-value: 0; }
 @property --st { syntax: '<number>'; inherits: true; initial-value: 0; }
 @property --sb { syntax: '<number>'; inherits: true; initial-value: 0; }
 @property --et { syntax: '<number>'; inherits: false; initial-value: 0; }

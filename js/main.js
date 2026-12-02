@@ -99,6 +99,9 @@ function settle(page, body) {
 // 清單圖片的中空板（DECOR）：2026-11-23 關掉、2026-11-27 換成背景那塊板子的做法後打開（user：「我想要圖片的hover效果，是直接在圖片上叠加我們背景的那個中空板效果，但不要加上筆刷」→ 同一天改成一直都在、hover 不影響；thumb-board.js）。煙霧測試讀這兩行決定測不測
 const BG = true;
 const DECOR = true;
+// 診斷用（user 2026-12-02：iPad／iPad Pro 上很卡，這裡沒有實機＝讓他在機器上一個一個關掉試）：網址帶 ?off=bg／3d／thumb（可以逗號接）＝這次載入不跑那一樣，
+// 站內換頁照舊關著、重新整理沒帶就恢復。3d 在 object.js 讀同一個參數。找到原因、修好之後整段拿掉
+const OFF = new Set((new URLSearchParams(location.search).get('off') || '').split(','));
 initImgFade();          // 圖片載入完才淡進來（還沒載好的先藏著）
 initLang();
 initChrome();          // 先於 router：底列動態在首頁要攔 click（preventDefault → router 放行）
@@ -107,14 +110,16 @@ initCustomScrollbar();
 initGridOverlay();      // 開發用：按 G 顯示 grid（正式站只認網址 ?grid）
 initAccordion();        // 摺疊（<details>）展開／收起的動畫
 initItemMarquee();      // 清單列的標題／副標：放不下切掉、hover 跑馬燈
-initSiteIcons();        // 網頁 icon：後台「網頁 icon」換了圖＝換成後台那張（抓不到＝本地的 website-icons/）
-if (DECOR) initThumbBoard();   // 清單列的圖片：一直有一片中空板在流（2026-11-27 起不是 hover 才出）
+initSiteIcons();        // 網頁 icon：只從後台「網頁 icon」來（repo 不放本地的；抓不到＝不出）
+if (DECOR && !OFF.has('thumb')) initThumbBoard();   // 清單列的圖片：一直有一片中空板在流（2026-11-27 起不是 hover 才出）
 loadPartial('site-header', 'pages/header.html').then(() => {
   updateNavActive(); syncFigure(); syncTheme(); applyLang(); fitBar();
+  // 底列骨牌鈕（menu、右下角右圖）的直條往哪邊跑：每顆各自抽（user 2026-12-02：「這個marquee的方向改成random，它們兩個不用是同一個方向」；page.css .bar-rect.is-rev）
+  document.querySelectorAll('.site-bar .bar-rect').forEach(r => r.classList.toggle('is-rev', Math.random() < 0.5));
   applyUiLabels(document.getElementById('site-header') || document);   // 殼的介面文字（選單、底列）
   initObject();          // 右圖的 object（殼上的畫布；模型清單載到才開始）
   initLogo();            // logo 的進場動畫：演完才把其他東西放出來（html.is-intro，各頁 <head> 的 inline script 先掛上）
   import('./modules/pages/cms-pages.js').then(m => { m.loadBarNews(); m.loadIntroVideo(); });
   // 背景 ＜ 內文；純裝飾＝殼出來之後才載（bg.js＋shader 一百多 KB、建紋路與編 shader 是同步的，不擋 logo 進場）；出錯也不能卡住別的
-  if (BG) import('./modules/ui/bg.js').then(m => m.initBg()).catch(e => console.warn('[bg] 背景載入失敗', e));   // 底列：跑馬燈＝後台首頁的 news 前 8 則的標題；▶ 鈕的影片＝「首頁影片」
+  if (BG && !OFF.has('bg')) import('./modules/ui/bg.js').then(m => m.initBg()).catch(e => console.warn('[bg] 背景載入失敗', e));   // 底列：跑馬燈＝後台首頁的 news 前 8 則的標題；▶ 鈕的影片＝「首頁影片」
 });

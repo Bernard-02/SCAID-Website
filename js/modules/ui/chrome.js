@@ -18,10 +18,13 @@ function setExpanded(sel, open) {
 }
 // 底列的骨牌鈕（menu、右下角右圖）：框裡跑著佔位那排直條（page.css .bar-rect::before）；hover／鍵盤聚焦／選單開著＝抓最靠近正中的那根、拉寬到整格，
 // 離開＝縮回那根原本的位置、直條接著跑（user 2026-12-02：「hover它的時候，這個marquee會抓最靠近中間的那個stroke，並拉寬到box的寬度」）。
-// 手機右圖 dialog 裡那顆關閉鈕＝直接是整格（chrome.css），不在這裡
+// 右下角右圖那顆：手機的右圖 dialog 開著也是抓著的、關＝縮回去，同 menu 鈕開著（user 2026-12-02：「ASCII在打開的時候，btn應該跟menu的做法一樣，反向動畫也是」）——
+// dialog 開著看到的就是底列這顆（chrome.css .is-object 那幾條），dialog 裡那顆關閉鈕（.figure-obj-close）只接點擊、自己不畫
 const PH = [0, 2.2, 3.8, 6.9, 8.5], PH_TILE = 11;   // ＝page.css .bar-rect::before 的 --ph-mask：每根直條的左緣、一段多長（單位＝一根直條寬）；改圖樣兩邊一起改
+const objectOpen = () => !!document.querySelector('#figure-dialog.is-object[open]:not(.is-closing)');
 /** @param {Element} btn */
 const grabWanted = (btn) => (btn.classList.contains('menu-btn') && html.classList.contains('menu-open'))
+  || (btn.classList.contains('figure-btn') && objectOpen())
   || (!html.classList.contains('input-touch') && (btn.matches(':focus-visible') || (matchMedia('(hover: hover)').matches && btn.matches(':hover'))));
 /** @param {Element | null | undefined} btn */
 function syncGrab(btn) {
@@ -249,6 +252,7 @@ function openObjectDialog(e) {
   dialog.classList.add('is-object');   // 沒有 ‹ X ›、關閉＝右下角那顆骨牌（chrome.css .figure-obj-close；user 2026-11-24）
   openObject(box);
   dialog.showModal();
+  syncGrab(document.querySelector('.site-bar .figure-btn'));   // 開著＝底列那顆抓直條拉寬到整格（上面 grabWanted）
   if (e.detail && document.activeElement instanceof HTMLElement) document.activeElement.blur();   // 同 openFigure：滑鼠／觸控點開的不亮焦點框
 }
 // 開放大 dialog：內容開的時候才放（那個節點的複本）——動態那則（打開的）點封面縮圖或相簿哪張＝
@@ -462,6 +466,7 @@ function closeFigure() {
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   lights(false);
   dialog.classList.add('is-closing');
+  syncGrab(document.querySelector('.site-bar .figure-btn'));   // 手機的右圖 object：底列那顆倒著縮回直條、接著跑
   setTimeout(() => { dialog.classList.remove('is-closing'); dialog.close(); }, prefersReducedMotion() ? 0 : DUR.fade * 1000);
 }
 

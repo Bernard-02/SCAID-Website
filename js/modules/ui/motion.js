@@ -13,6 +13,12 @@ function durFromCss(varName, fallback) {
   return Number.isFinite(n) ? n : fallback;
 }
 
+// iPad（≥768 的觸控裝置）：一直在動的東西少畫幾張（user 2026-12-02：iPad Air／iPad Pro 上「網站超級卡」→「降低fps應該就好了」「因爲這些元素都要保留」）。
+// 動的速度不變、只是少畫：3D 自己轉一秒 15 張（電腦 30）、拖著與換物件那段 30 張（電腦每一幀）＝object.js；背景、縮圖的中空板一秒 30 張（電腦每一幀）＝bg.js、thumb-board.js。
+// 手機、電腦照舊。門檻比幀的間隔小一點：60Hz 的 33.3ms 才不會剛好被擋掉（120Hz 的 iPad Pro 也是每 33ms 一張）
+export const IPAD = matchMedia('(hover: none) and (min-width: 768px)');
+export const IPAD_MS = 28;
+
 export const DUR = {
   fast:   durFromCss('--dur-fast', 0.3),    // chevron / overlay / hover transform
   base:   durFromCss('--dur-base', 0.4),    // mode fade / 退場淡出

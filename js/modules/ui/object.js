@@ -23,7 +23,7 @@
 import { sitePath } from './site-base.js';
 import { prefersReducedMotion } from './reduce-motion.js';
 import { logoObject } from './logo.js';
-import { DUR } from './motion.js';
+import { DUR, IPAD, IPAD_MS } from './motion.js';
 
 const COLS = 144, ROWS = 64;          // 排幾列；橫向的解析度（一格＝1.7 根 stroke 寬）。要更細／更粗＝兩個一起乘（比例 9:4＝stroke 的形狀）
 const SPIN = 9000, HOLD = SPIN;       // 自己轉一圈多久＝一個停多久（ms；user 2026-11-28：「3d的旋轉再慢一點」，原本 6 秒；更早停 2.6 秒）
@@ -58,11 +58,14 @@ let R = FRONT.slice(), spin = 0, restX = 0, restY = 0;   // 畫面上的姿態�
 /** @type {{ q: number[], t: number } | null} */ let back = null;   // 放開之後轉回預設的途中：從哪個姿態（四元數）、走了幾成
 /** @type {{ x: number, y: number, px: number, py: number, moved: boolean, touch: boolean, was: boolean } | null} */ let drag = null;   // x／y＝按下去的位置、px／py＝上一次的位置；touch＝不是滑鼠、was＝按下去之前露不露名字
 let reveal = false, inDialog = false, drewAt = 0, ink = '', inkDark = /** @type {boolean | null} */ (null);
-const FRAME_MS = 30;   // 自己轉的時候多久才重畫一張（60Hz 的螢幕＝隔一幀畫一次＝每秒 30 張；拖著、換的途中照每一幀畫）
+const FRAME_MS = 30;   // 多久才重畫一張（60Hz 的螢幕＝隔一幀畫一次＝每秒 30 張）：自己轉、換的途中都是；拖著照每一幀畫。
+// 換的途中 2026-12-02 前也是每一幀畫、而且一張要算兩個模型＝每 10 秒有 1.6 秒主執行緒特別忙（120Hz 的螢幕量到每秒 122 張）
+const FRAME_MS_IPAD = 62;   // iPad：一秒 15 張（60Hz＝每四幀一張）；拖著、換的途中 30 張（motion.js IPAD）
 const zb = new Float32Array(BW * BH), sb = new Uint8Array(BW * BH), rho = new Float32Array(BW);
 const strokes = () => /** @type {Strokes} */ ({ n: 0, r: new Uint16Array(N * 2), x: new Float32Array(N * 2) });
 const A = strokes(), B = strokes();
-const off = () => root.hasAttribute('data-logo-still');   // 煙霧測試：整個不跑（不載模型、不畫），logo 也就一直是系名
+const NO_3D = (new URLSearchParams(location.search).get('off') || '').split(',').includes('3d');   // 診斷用：網址帶 ?off=3d＝不畫（main.js OFF 那段）
+const off = () => NO_3D || root.hasAttribute('data-logo-still');   // 煙霧測試：整個不跑（不載模型、不畫），logo 也就一直是系名
 const still = () => prefersReducedMotion();
 const slot = () => document.querySelector('#page-content .page-figure > *');
 const visible = () => !off() && !root.classList.contains('logo-moving') && (inDialog || (wide.matches && !!slot()));
@@ -110,13 +113,23 @@ function shoot(/** @type {Model} */ m, /** @type {number[]} */ pose) {
     const ia = f[k], ib = f[k + 1], ic = f[k + 2], a = ia * 3, b = ib * 3, c = ic * 3;
     const ax = t[a], ay = t[a + 1], bx = t[b], by = t[b + 1], ex = t[c], ey = t[c + 1], area = (bx - ax) * (ey - ay) - (by - ay) * (ex - ax);
     if (Math.abs(area) < 1e-6) continue;
-    const x0 = Math.max(0, Math.floor(Math.min(ax, bx, ex))), x1 = Math.min(BW - 1, Math.ceil(Math.max(ax, bx, ex))), y0 = Math.max(0, Math.floor(Math.min(ay, by, ey))), y1 = Math.min(BH - 1, Math.ceil(Math.max(ay, by, ey)));
-    for (let py = y0; py <= y1; py++) for (let px = x0; px <= x1; px++) {
-      const qx = px + .5, qy = py + .5;
-      const w0 = ((bx - qx) * (ey - qy) - (by - qy) * (ex - qx)) / area, w1 = ((ex - qx) * (ay - qy) - (ey - qy) * (ax - qx)) / area, w2 = 1 - w0 - w1;
-      if (w0 < 0 || w1 < 0 || w2 < 0) continue;
-      const d = w0 * t[a + 2] + w1 * t[b + 2] + w2 * t[c + 2], i = py * BW + px;
-      if (d > zb[i]) { zb[i] = d; sb[i] = 1 + 254 * (w0 * l[ia] + w1 * l[ib] + w2 * l[ic]); }
+    let lx = ax < bx ? ax : bx, hx = ax > bx ? ax : bx, ly = ay < by ? ay : by, hy = ay > by ? ay : by;
+    if (ex < lx) lx = ex; if (ex > hx) hx = ex; if (ey < ly) ly = ey; if (ey > hy) hy = ey;
+    let x0 = Math.floor(lx), x1 = Math.ceil(hx), y0 = Math.floor(ly), y1 = Math.ceil(hy);
+    if (x0 < 0) x0 = 0; if (y0 < 0) y0 = 0; if (x1 > BW - 1) x1 = BW - 1; if (y1 > BH - 1) y1 = BH - 1;
+    // 重心座標是位置的一次式：係數一個三角形算一次，沿著掃描線每一點只加一次（原本每一點重算、除兩次）；三角形是凸的＝這一列進去過又出來就沒有了。
+    // 畫出來跟逐點算的逐點相同（2026-12-02 拿 30 個模型 × 60 個角度比過：明暗、每根 stroke 的位置 0 差異），快約 1.7 倍——這支是主執行緒上最花時間的一段
+    const inv = 1 / area, A0 = (by - ey) * inv, B0 = (ex - bx) * inv, C0 = (bx * ey - by * ex) * inv, A1 = (ey - ay) * inv, B1 = (ax - ex) * inv, C1 = (ex * ay - ey * ax) * inv;
+    const zc = t[c + 2], dza = t[a + 2] - zc, dzb = t[b + 2] - zc, lc = l[ic], dla = l[ia] - lc, dlb = l[ib] - lc, qx0 = x0 + .5;
+    for (let py = y0; py <= y1; py++) {
+      const qy = py + .5;
+      let w0 = A0 * qx0 + B0 * qy + C0, w1 = A1 * qx0 + B1 * qy + C1, hit = false;
+      for (let i = py * BW + x0, end = i + x1 - x0; i <= end; i++, w0 += A0, w1 += A1) {
+        if (w0 < 0 || w1 < 0 || w0 + w1 > 1) { if (hit) break; continue; }
+        hit = true;
+        const d = zc + w0 * dza + w1 * dzb;
+        if (d > zb[i]) { zb[i] = d; sb[i] = 1 + 254 * (lc + w0 * dla + w1 * dlb); }
+      }
     }
   }
 }
@@ -210,7 +223,7 @@ function advance() {
 // 畫布擺到這一頁右圖那一格上（桌面）；回傳畫不畫得了
 function place() {
   if (!canvas) return false;
-  let w = canvas.clientWidth;
+  let w = inDialog ? canvas.clientWidth : 0;   // dialog 裡才讀：不在裡面＝寬照那一格（下面），這個值用不到——讀它會強制重算樣式，每一幀讀一次很貴
   if (!inDialog) {
     const r = slot()?.getBoundingClientRect();
     if (!r) return false;
@@ -246,7 +259,7 @@ function frame(/** @type {number} */ now) {
   }
   const key = nxt ? '' : `${cur?.slug}|${!!cur?.model}|${dark()}|${R.join()}`;
   if (key && key === drawn) return;   // 沒在換、視角也沒變：不重畫
-  if (!drag && !nxt && now - drewAt < FRAME_MS) return;
+  if (now - drewAt < (IPAD.matches ? (drag || nxt ? IPAD_MS : FRAME_MS_IPAD) : drag ? 0 : FRAME_MS)) return;
   drewAt = now; drawn = key;
   // 寬往下取整：DPR 1 的螢幕一格只有 2.6px，四捨五入成 2px 的話最密的地方（相距 1.97px）會連成一片黑
   const PX = W / COLS, PY = W / ROWS, w = Math.max(1, Math.floor(PX * SW)), h = Math.max(2, Math.round(PY * SH));
@@ -324,7 +337,8 @@ export function initObject() {
     restX += (e.clientX - drag.px) / c.clientWidth * Math.PI; restY += (e.clientY - drag.py) / c.clientWidth * Math.PI;
     drag.px = e.clientX; drag.py = e.clientY;
   });
-  c.addEventListener('pointerup', () => { if (drag?.touch && !drag.moved) { reveal = !reveal; if (!reveal) hold = HOLD; report(); } endDrag(); });
+  // 觸控點一下＝露出／收起名字。手機的 dialog 裡不收：開著就一直是名字（user 2026-12-02：「手機上打開ASCII的時候，應該保持文字mode的logo，不需要點擊變成stroke mode」）
+  c.addEventListener('pointerup', () => { if (drag?.touch && !drag.moved && !inDialog) { reveal = !reveal; if (!reveal) hold = HOLD; report(); } endDrag(); });
   c.addEventListener('pointercancel', endDrag);
   wide.addEventListener('change', sync);   // 視窗跨過 768：右圖出／收
   new MutationObserver(() => { drawn = ''; report(); }).observe(root, { attributes: true, attributeFilter: ['lang', 'data-theme'] });   // 換語言＝名字換；換深淺色＝墨多的那一面反過來
@@ -343,7 +357,7 @@ export function openObject(box) {
   if (!canvas) return;
   canvas.style.cssText = placed = '';
   box.replaceChildren(canvas);
-  inDialog = true; reveal = true; hold = HOLD; clearTimeout(nameTimer); nameTimer = 0; sync(); report();   // 打開就露出名字（user 2026-11-27：「打開時就是直接reveal這個圖的名字」）；點一下照舊收起來／再露
+  inDialog = true; reveal = true; hold = HOLD; clearTimeout(nameTimer); nameTimer = 0; sync(); report();   // 打開就露出名字（user 2026-11-27：「打開時就是直接reveal這個圖的名字」）、開著就一直露著：點一下不收（2026-12-02，pointerup 那條）
 }
 export function closeObject() {
   if (!canvas || !inDialog) return;

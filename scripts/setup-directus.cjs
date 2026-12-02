@@ -526,22 +526,13 @@ async function ensureFolder(name, collection, field) {
   if (cur && cur.meta?.options?.folder !== f.id) { console.log(`  ~ ${collection}.${field} 上傳到「${name}」`); await api('PATCH', `/fields/${collection}/${field}`, { meta: { options: { ...cur.meta?.options, folder: f.id } } }); }
   return f;
 }
-// 網頁 icon：CSS 用到的 website-icons/*.svg（icon.css 的 --icon、chrome.css 的 mask、page.css 的 share／doc…）＝要放進後台的那幾個；後台還沒有的 key 才上傳（換過圖的不蓋）
-async function ensureIcons(folder) {
+// 網頁 icon：圖只放後台（user 2026-12-02：「不要有本地的icon」；原本 CSS 用到、後台還沒有的 key 從本地 website-icons/ 上傳）＝這裡只提醒哪幾個 key 後台還沒有
+// （CSS 寫 var(--i-<key>, …)：icon.css 的 --icon、chrome.css 的音量拉桿、page.css 的 chevron／share／doc／link）
+async function ensureIcons() {
   const css = ['css/components/icon.css', 'css/components/chrome.css', 'css/components/page.css'].map(f => fs.readFileSync(f, 'utf8')).join('\n');
-  const keys = [...new Set([...css.matchAll(/website-icons\/([\w-]+)\.svg/g)].map(m => m[1]))].filter(k => fs.existsSync(`website-icons/${k}.svg`));
+  const keys = [...new Set([...css.matchAll(/var\(--i-([\w-]+)/g)].map(m => m[1]))];
   const have = new Set(((await get('/items/site_icons?fields=key&limit=-1')) || []).map(i => i.key));
-  for (const [i, key] of keys.entries()) {
-    if (have.has(key)) continue;
-    console.log(`  + 網頁 icon ${key}`);
-    if (DRY) continue;
-    const fd = new FormData();
-    fd.append('folder', folder.id);
-    fd.append('file', new Blob([fs.readFileSync(`website-icons/${key}.svg`)], { type: 'image/svg+xml' }), `${key}.svg`);
-    const res = await fetch(`${BASE}/files`, { method: 'POST', headers: { Authorization: H.Authorization }, body: fd });
-    if (!res.ok) throw new Error(`上傳 ${key}.svg → ${res.status} ${(await res.text()).slice(0, 200)}`);
-    await api('POST', '/items/site_icons', { key, file: (await res.json()).data.id, note: ICON_NOTES[key] || '', sort: i + 1 });
-  }
+  for (const key of keys) if (!have.has(key)) console.log(`  ！ 網頁 icon「${key}」：CSS 用到、後台還沒有（${ICON_NOTES[key] || '用在哪見 CSS'}）→ 到後台「網頁 icon」新增一筆、上傳 SVG`);
 }
 // 網址 slug：前台 js/config/slugs.js 的 SLUG_DEFAULTS（純物件字面值，直接取出來）有、後台還沒有的 key 才補（後台改過的 slug 不動；同 SCCD setup-site-slugs.cjs）
 const SLUG_NAMES = { about: 'About 關於', partners: 'Partners 合作企業', faculty: 'Faculty 師資', 'faculty-detail': 'Faculty Profile 老師個人頁（師資點進去）',
@@ -594,7 +585,7 @@ async function ensurePublicRead() {
   await ensureFolder(WORKS_FOLDER, 'works', 'images');
   // 網頁 icon：本地加了新的（CSS 有用到）就補上傳
   const iconFolder = await ensureFolder(ICON_FOLDER, 'site_icons', 'file');
-  if (iconFolder) await ensureIcons(iconFolder);
+  if (iconFolder) await ensureIcons();
   console.log('網址 slug');
   await ensureSlugs();
   console.log('預設檢視');

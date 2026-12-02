@@ -25,3 +25,6 @@ docs/*.ai
 
 # DM（印刷用的宣傳單：HTML 版面、輸出的 PDF／PNG、素材）整個資料夾不進 repo（user 2026-12-02：「dm不需要push上去」）
 docs/dm/
+
+# icon 只放後台「網頁 icon」（user 2026-12-02）：scripts/build-icons.cjs 從 ai 抽出來的 SVG 是拿去後台上傳的，不進 repo
+website-icons/

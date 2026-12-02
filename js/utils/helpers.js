@@ -17,12 +17,10 @@ window.SCAIDHelpers = window.SCAIDHelpers || /** @type {SCAIDHelpersAPI} */ ({})
     return new URL(String(path).replace(/^\//, ''), Helpers.siteBase).href;
   };
 
-  // 版型判斷：只分手機／桌面，同 CSS 的 768（不分 iPad，user 2026-11-23；SCCD 那條 iPad／矮橫向手機的 gate 沒搬 CSS，拿掉）。
-  // MediaQueryList 建一次重複讀（讀 innerWidth 會強制 layout）
-  var _mqPortrait = window.matchMedia('(max-width: 767px)');
-  Helpers.isMobileLayout = function () { return _mqPortrait.matches; };
-
-  // 輸入判斷跟版型分開：iPad 不論接不接鍵盤都回報 hover:none／pointer:coarse → 一律當觸控；觸控筆電主輸入是滑鼠＝桌面
+  // 版型（幾欄、字多大）不在這裡判斷：照 tailwind.config.js screens 的名字，JS 要用就照抄那一串 matchMedia（2026-12-02 起橫向手機自己一種；
+  // 原本這裡有一支只看寬度的 isMobileLayout()，沒人用、同一天拿掉）。
+  // 輸入判斷跟版型分開：iPad 不論接不接鍵盤都回報 hover:none／pointer:coarse → 一律當觸控；觸控筆電主輸入是滑鼠＝桌面。
+  // MediaQueryList 建一次重複讀
   var _mqHover = window.matchMedia('(hover: hover)');
   Helpers.canHover = function () { return _mqHover.matches; };
 

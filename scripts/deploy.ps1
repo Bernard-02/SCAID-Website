@@ -12,7 +12,7 @@ $aws = 'C:\Program Files\Amazon\AWSCLIV2\aws.exe'
 $bucket = 's3://scaid.usc.edu.tw'
 $distribution = 'E3CYJ5880KIXQ3'
 $p = '--profile', 'scaid', '--region', 'ap-northeast-2'
-$FILES = 'index.html', 'pages/*', 'css/output.css', 'js/*', 'images/*', 'objects/*', 'website-icons/*'   # fonts/ 另外傳（下面）
+$FILES = 'index.html', 'pages/*', 'css/output.css', 'js/*', 'images/*', 'objects/*'   # fonts/ 另外傳（下面）；icon 只放後台（2026-12-02 起 repo 沒有 website-icons/；S3 上舊的那一份沒人用了）
 
 Set-Location (Split-Path $PSScriptRoot -Parent)
 if (-not $DryRun) {

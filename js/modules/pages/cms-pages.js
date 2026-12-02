@@ -351,7 +351,7 @@ async function textPage(slug) {
   setLead(hero);
   art.querySelector(':scope > .page-hero-img')?.remove();
   const h1 = /** @type {HTMLElement | null} */ (art.querySelector(':scope > h1'));   // alt＝頁名（同其他後台的圖：屬於誰就用誰的標題）
-  if (hero?.image?.id) art.querySelector(':scope > .page-lead')?.insertAdjacentHTML('beforebegin', `<img class="page-hero-img" ${imgAttrs(hero.image, [h1?.dataset.zh || h1?.textContent, h1?.dataset.en])}>`);
+  if (hero?.image?.id) art.querySelector(':scope > .page-lead')?.insertAdjacentHTML('beforebegin', `<div class="page-hero-img"><img ${imgAttrs(hero.image, [h1?.dataset.zh || h1?.textContent, h1?.dataset.en])}></div>`);   // 包一層：中空板的畫布掛在裡面（thumb-board.js，同老師的照片）
   const secs = sectionsOf(page);
   if (secs.length) replaceSections(art, secs.map(textSection).join(''));
   await refresh();

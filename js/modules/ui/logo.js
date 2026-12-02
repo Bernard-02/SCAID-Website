@@ -69,8 +69,9 @@ function fill(/** @type {HTMLElement} */ node, /** @type {string} */ text, /** @
 }
 // object 的名字用 logo 的字排出來多長（viewBox 單位）
 function measure(/** @type {string} */ text, /** @type {string} */ en, /** @type {boolean} */ zh) {
-  const key = zh ? 'zh:' + text + ' ' + en : 'en:' + text, u = el ? el.offsetWidth / VW : 0;
-  if (!widths.has(key) && u) { fill(parts.ruler, text, en, zh); widths.set(key, parts.ruler.offsetWidth / u); }
+  // 量畫出來的寬（getBoundingClientRect）：字是排在 viewBox 的單位上再縮小的（chrome.css .logo-word 的 scale），offsetWidth 是縮之前的
+  const key = zh ? 'zh:' + text + ' ' + en : 'en:' + text, u = el ? el.getBoundingClientRect().width / VW : 0;
+  if (!widths.has(key) && u) { fill(parts.ruler, text, en, zh); widths.set(key, parts.ruler.getBoundingClientRect().width / u); }
   return widths.get(key) ?? DEPT;
 }
 /** 現在該是什麼樣子 @returns {Look} */

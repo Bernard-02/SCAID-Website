@@ -55,6 +55,7 @@ const BG_JS = /modules\/ui\/bg\.js/;
 // 背景（BG，user 2026-11-26 開）與清單圖片 hover 的中空板（DECOR，2026-11-23 起關著）：照 main.js 那兩行決定測不測；關著＝只守「真的沒有」
 const BG = /^const BG = true;/m.test(fs.readFileSync(path.join(ROOT, 'js/main.js'), 'utf8'));
 const DECOR = /^const DECOR = true;/m.test(fs.readFileSync(path.join(ROOT, 'js/main.js'), 'utf8'));
+const ICON_KEYS = ['play', 'back', 'next', 'pause', 'loud', 'half', 'silence', 'fullscreen', 'shrink', 'close', 'news', 'day', 'night', 'slideshow', 'grid', 'ig', 'yt', 'share', 'doc', 'link', 'volume'];   // 後台「網頁 icon」的 key（CSS 的 var(--i-<key>)）
 const watch = async (page, { logo = false } = {}) => {
   // logo（logo.js）第一次載入有進場動畫、首頁一直在 stroke 和文字之間來回：其他段落量 logo 的位置大小會撞到
   // → 掛 <html data-logo-still>＝不演、直接到位（首頁文字版、內頁 stroke 版；進場那段「其他東西先藏著」也沒有）。
@@ -71,6 +72,10 @@ const watch = async (page, { logo = false } = {}) => {
   await page.route(/scaidcms\.usc\.edu\.tw/, r => r.fulfill({ headers: CORS, json: { data: [] } }));
   // 首頁影片：後台沒有連結＝底列的 ▶ 不出（user 2026-11-26）→ 預設給一支，底列那些量 ▶ 的段落才量得到（沒有連結的那條自己清掉）
   await page.route(/scaidcms\.usc\.edu\.tw\/items\/home_video/, r => r.fulfill({ headers: CORS, json: { data: { url: 'https://youtu.be/dQw4w9WgXcQ' } } }));
+  // 網頁 icon 只從後台來、repo 沒有本地的檔（user 2026-12-02）→ 預設每個 key 給一張假圖（檔的 id＝icon-<key>），icon 才有圖可量；
+  // 「後台沒有那個 key＝不出」那段（搜「網頁 icon 只從後台來」）自己蓋掉這條
+  await page.route(/scaidcms\.usc\.edu\.tw\/items\/site_icons/, r => r.fulfill({ headers: CORS, json: { data: ICON_KEYS.map(key => ({ key, file: `icon-${key}` })) } }));
+  await page.route(/scaidcms\.usc\.edu\.tw\/assets\/icon-/, r => r.fulfill({ headers: CORS, contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 45 70"><rect width="45" height="70"/></svg>' }));
   // 相簿／封面／輪播的 stock 圖（picsum）換成本地假圖：排版斷言不靠網路、尺寸固定 1200×800（3:2）
   // 帶 CORS：清單縮圖 hover 的中空板（thumb-board.js）用 crossOrigin 另外載一份當 WebGL 貼圖，正式後台有開（Access-Control-Allow-Origin: *），沒帶＝console 一條 CORS error
   await page.route(/picsum\.photos/, r => r.fulfill({ status: 200, headers: CORS, contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800"><rect width="1200" height="800" fill="#999"/></svg>' }));
@@ -285,6 +290,8 @@ const menuGo = async (page, href) => { await openMenu(page); await page.waitForT
   assert(await m.$eval('.menu-btn', b => b.getAttribute('aria-expanded')) === 'true', 'aria-expanded');
   await m.waitForTimeout(700);
   assert(await css(m, '.site-menu', 'transform') === 'none', 'menu open');
+  // 手機的選單進出場＝只淡、不滑（user 2026-12-02：「手機的menu在打開的時候用fade就好了，不需要是位移」；桌面照舊滑進來）：過場裡沒有 transform
+  { const tp = await css(m, '.site-menu', 'transitionProperty'); assert(/opacity/.test(tp) && !/transform/.test(tp), `手機選單：進出場只淡（過場的屬性：${tp}）`); }
   assert(await css(m, '.site-menu', 'backgroundColor') === 'rgba(0, 0, 0, 0)', 'menu 無底色');
   // 深色模式＋語言鈕不跟著捲、只有選項捲（user 2026-11-24）；選項框的底到鈕隔一段分區的 gap（user：「模糊到下面 sticky 的內容應該要有個 gap」）。
   // 框的兩端：有東西捲過去的那一邊才淡出＋糊（選項自己糊，不碰後面的內容、選單裡沒有毛玻璃；user：「應該是要上下都 blur」「底部還多一個 blur」）＝
@@ -590,21 +597,24 @@ const menuGo = async (page, href) => { await openMenu(page); await page.waitForT
     assert(Math.abs(y2 - y0) < 1.5 && await m.$eval('.section-nav-dot[data-i="3"]', x => x.getAttribute('aria-current') === 'true'), `手機段落導覽：點最後一段 → 段落頂對齊 h1 位置（${y2} vs ${y0}）`);
     await m.evaluate(() => scrollTo({ top: 300, behavior: 'instant' }));
     await m.click('.figure-btn');
-    await m.waitForFunction(() => getComputedStyle(document.querySelector('#figure-dialog')).opacity === '1' && getComputedStyle(document.querySelector('.site-bar')).opacity === '0.4');
+    await m.waitForFunction(() => getComputedStyle(document.querySelector('#figure-dialog')).opacity === '1' && getComputedStyle(document.querySelector('.bar-left')).opacity === '0.4');
     const dr = await rect(m, '#figure-dialog'), ir = await rect(m, '.figure-dialog-body > *'), ob = await rect(m, '.figure-obj-close .bar-rect');
     assert(await css(m, '#figure-dialog', 'backgroundColor') === 'rgba(0, 0, 0, 0)' && await css(m, '#page-content', 'filter') === 'blur(4px)' && await css(m, '#page-content', 'opacity') === '0.4' && await css(m, '.site-logo', 'filter') === 'none' && await m.$eval('.top-blur', t => getComputedStyle(t, '::after').opacity) === '0'
-      && await css(m, '.site-bar', 'filter') === 'blur(4px)' && await css(m, '.bar-left', 'opacity') === '1' && await css(m, '.figure-btn', 'opacity') === '0',
-      '放大 dialog：背後的內容模糊＋疊白（同選單開著）、底列的 menu 那組也一樣模糊＋疊白、不消失（user 2026-11-25）、正中與右邊收起來（控制列、關閉鈕在那裡）、logo 照常清楚');
+      && await css(m, '.site-bar', 'filter') === 'none' && await css(m, '.bar-left', 'filter') === 'blur(4px)' && await css(m, '.figure-btn', 'opacity') === '1' && await css(m, '.figure-btn', 'filter') === 'none',
+      '放大 dialog（手機的右圖 object）：背後的內容模糊＋疊白（同選單開著）、底列的 menu 那組也一樣模糊＋疊白、不消失（user 2026-11-25）、右下角那顆留著不糊（user 2026-12-02）、logo 照常清楚');
     assert(await m.$eval('#figure-dialog', d => d.open) && dr.top === 0 && dr.left === 0 && dr.width === 390 && dr.height === 844, `點縮圖：dialog 蓋滿畫面（${JSON.stringify(dr)}）`);
     // 手機的右圖 object（user 2026-11-24：「這個也要在畫面中間」）：內容寬、方形、上下置中＝畫面正中
     assert(Math.abs(ir.width - 358) < 1 && Math.abs(ir.height - 358) < 1 && Math.abs(ir.left - 16) < 1 && Math.abs(ir.top + ir.height / 2 - 422) < 1 && await m.$eval('.figure-dialog-body', b => b.children.length === 1 && b.firstElementChild.classList.contains('object-canvas')),
       `點右緣的鈕：object 的畫布搬進 dialog、內容寬、方形、在畫面正中（${ir.width}×${ir.height} left ${ir.left} top ${ir.top}）`);
-    // 沒有 ‹ X ›（整組控制列不出）；關閉＝打開它的那顆骨牌、留在右下角原位、中央圓點常駐＝同 menu 鈕開著
-    // （user 2026-11-24：「下面沒有 X，是打開的那個 btn，保持在右下角，跟 menu 一樣的邏輯」；chrome.css .figure-obj-close）
+    // 沒有 ‹ X ›（整組控制列不出）；關閉＝打開它的那顆骨牌、留在右下角原位、開著＝抓直條拉寬到整格、關＝倒著縮回去＝同 menu 鈕
+    // （user 2026-11-24：「下面沒有 X，是打開的那個 btn，保持在右下角，跟 menu 一樣的邏輯」；2026-12-02：「ASCII在打開的時候，btn應該跟menu的做法一樣，反向動畫也是」）：
+    // 看到的是底列那顆（.figure-btn 的 .bar-grab 整格）；dialog 裡的 .figure-obj-close 疊在同一個位置、只接點擊、自己不畫
+    await m.waitForFunction(() => { const r = document.querySelector('.site-bar .figure-btn .bar-rect'), g = r?.querySelector('.bar-grab'); return !!r && !!g && Math.abs(g.getBoundingClientRect().width - r.getBoundingClientRect().width) < 0.5; }, null, { timeout: 3000 }).catch(() => {});
     assert(await m.$$eval('.figure-ctrl', cs => cs.every(c => getComputedStyle(c).display === 'none'))
       && Math.abs(ob.left - th.left) < 0.5 && Math.abs(ob.top - th.top) < 0.5 && Math.abs(ob.width - th.width) < 0.5 && Math.abs(ob.height - th.height) < 0.5
-      && await m.$eval('.figure-obj-close .bar-rect', r => getComputedStyle(r).backgroundColor !== 'rgba(0, 0, 0, 0)' && getComputedStyle(r, '::before').content === 'none'),
-      `手機 object：沒有 ‹ X ›；關閉＝右下角那顆骨牌、跟底列的鈕同一個位置、整格實心（＝開著）（${JSON.stringify(ob)} vs ${JSON.stringify(th)}）`);
+      && await m.$eval('.figure-obj-close .bar-rect', r => getComputedStyle(r).backgroundColor === 'rgba(0, 0, 0, 0)' && getComputedStyle(r, '::before').content === 'none')
+      && await m.$eval('.site-bar .figure-btn .bar-rect', r => { const g = r.querySelector('.bar-grab'); return !!g && Math.abs(g.getBoundingClientRect().width - r.getBoundingClientRect().width) < 0.5; }),
+      `手機 object：沒有 ‹ X ›；關閉鈕疊在底列那顆的位置、自己不畫；底列那顆＝抓著的整格（＝開著）（${JSON.stringify(ob)} vs ${JSON.stringify(th)}）`);
   }
   await m.mouse.click(195, 400);   // 點在 object 上：不關（那是露出名字／拖著轉，object.js）
   assert(await m.$eval('#figure-dialog', d => d.open && !d.classList.contains('is-closing')), '點 object 本身：dialog 不關');
@@ -616,6 +626,8 @@ const menuGo = async (page, href) => { await openMenu(page); await page.waitForT
   await m.click('.figure-obj-close');
   assert(await m.$eval('#figure-dialog', d => d.classList.contains('is-closing')), '手機 object：點右下角那顆骨牌＝關');
   await m.waitForFunction(() => !(/** @type {HTMLDialogElement} */ (document.querySelector('#figure-dialog')).open));
+  { const freed = await m.waitForFunction(() => { const r = document.querySelector('.site-bar .figure-btn .bar-rect'); return !!r && !r.querySelector('.bar-grab') && !r.classList.contains('is-grab'); }, null, { timeout: 3000 }).then(() => true, () => false);
+    assert(freed, '手機 object：關了＝底列那顆倒著縮回直條、接著跑（user 2026-12-02）'); }
   await m.click('.figure-btn');
   await m.keyboard.press('Escape');
   await m.waitForFunction(() => !(/** @type {HTMLDialogElement} */ (document.querySelector('#figure-dialog')).open));
@@ -656,7 +668,7 @@ const menuGo = async (page, href) => { await openMenu(page); await page.waitForT
     '聯絡頁後台：社群＝IG、YouTube 兩個 icon、YT 在 IG 右邊（高同 menu 鈕那顆骨牌），各自連到後台的網址（user 2026-11-24）');
   // icon 真的有圖（user 2026-11-26：「contact這邊沒有出現ig icon」——HTML 拿掉示意之後 .icon-ig／.icon-yt 只在 JS 裡用拼的、Tailwind 沒編進 output.css＝一塊黑方塊）：
   // 那兩個 class 要有自己的 --icon（mask 的圖）與 --ar（寬高比，沒有＝正方形）
-  { const ic = await m.$$eval('.footer-social .icon', els => els.map(e => { const cs = getComputedStyle(e); return `${/(ig|yt)\.svg/.exec(cs.getPropertyValue('--icon'))?.[1] || '-'}:${cs.getPropertyValue('--ar').trim()}`; }).join());
+  { const ic = await m.$$eval('.footer-social .icon', els => els.map(e => { const cs = getComputedStyle(e); return `${/icon-(ig|yt)/.exec(cs.getPropertyValue('--icon'))?.[1] || '-'}:${cs.getPropertyValue('--ar').trim()}`; }).join());   // --icon＝var(--i-ig, …)＝後台那張（測試的假圖 icon-ig）
     assert(ic === 'ig:45.08/70,yt:45.08/70' || ic === 'ig:45.08 / 70,yt:45.08 / 70', `聯絡頁：IG、YouTube 的 icon 有圖、照自己的比例（不是一塊黑方塊；${ic}）`); }
   // 無障礙標章＋版權＝一組、接在單位之後（user 2026-11-25）：標章在上、版權在下（之間 sm），整組跟單位隔 xl＝地址到單位（.subsections 的 gap）；年份＝今年
   const legal = await m.evaluate(() => { const r = (/** @type {string} */ s) => /** @type {Element} */ (document.querySelector(s)).getBoundingClientRect(), rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
@@ -1404,8 +1416,9 @@ const menuGo = async (page, href) => { await openMenu(page); await page.waitForT
   await d.waitForTimeout(900);
   assert(await d.$eval('.footer-social a', a => { const s = getComputedStyle(a, '::after'), o = a.getBoundingClientRect();
     return !a.querySelector('.item-cover') && s.opacity === '1' && parseFloat(s.top) > o.height && Math.abs(parseFloat(s.left) + parseFloat(s.marginLeft) + parseFloat(s.width) / 2 - o.width / 2) < 0.5; }), '聯絡頁社群 icon：hover＝icon 下方正中一顆圓點、沒有遮罩');
-  // ── 網頁 icon ← 後台（site_icons，user 2026-11-24；js/modules/ui/site-assets.js）：後台有那個 key 的檔＝CSS 裡用到 website-icons/<key>.svg 的地方換成後台那張，
-  // 沒有的照本地。play＝.icon-play 的 --icon；volume＝音量拉桿的 mask（不在 --icon 上，一樣換）；沒放檔的 key 不算
+  // ── 網頁 icon 只從後台來（site_icons，user 2026-11-24；2026-12-02：「icon的話，反正就是抓後臺的，不要有本地的icon」；js/modules/ui/site-assets.js）：
+  // 後台有那個 key 的檔＝CSS 的 var(--i-<key>) 就是後台那張；沒有（沒這一筆、沒放檔）＝不出（全透明的遮罩）、不退本地的檔（repo 裡也沒有了）。
+  // play＝.icon-play 的 --icon；volume＝音量拉桿的 mask（不在 --icon 上）
   {
     const s = await browser.newPage({ viewport: { width: 1280, height: 800 } });
     await watch(s);
@@ -1413,9 +1426,9 @@ const menuGo = async (page, href) => { await openMenu(page); await page.waitForT
     await s.goto(base + '/pages/about.html');
     await s.waitForSelector('#site-icons', { state: 'attached' });
     assert(await s.evaluate(() => {
-      const v = (sel) => getComputedStyle(document.querySelector(sel)).getPropertyValue('--icon'), bars = getComputedStyle(document.querySelector('.media-vol-bars'), '::before');
-      return v('.play-btn .icon').includes('/assets/p1') && v('.icon-next').includes('website-icons/next.svg') && /assets\/v1/.test(bars.maskImage || bars.webkitMaskImage);
-    }), '網頁 icon：後台有的換成後台那張（play 的 --icon、音量拉桿的 mask），沒有的照本地（user 2026-11-24）');
+      const m = (sel, pseudo) => { const cs = getComputedStyle(document.querySelector(sel), pseudo); return cs.maskImage || cs.webkitMaskImage || ''; };
+      return m('.play-btn .icon').includes('/assets/p1') && /assets\/v1/.test(m('.media-vol-bars', '::before')) && /gradient/.test(m('.icon-next')) && !/url\(/.test(m('.icon-next'));
+    }) && !fs.existsSync(path.join(ROOT, 'website-icons')), '網頁 icon：只用後台的（play、音量拉桿＝後台那張；後台沒有的＝不出、不退本地，repo 裡沒有 website-icons/）');
     await s.close();
   }
 
@@ -1603,7 +1616,7 @@ const menuGo = async (page, href) => { await openMenu(page); await page.waitForT
     // 沒有 hover 的裝置（手機、iPad）：開內頁的列常駐一顆 chevron（CSS 的 ::after），在列的最右邊、box 的上下正中（user 2026-11-25：「在手機上預設直接就渲染出來，在box的中間」）。
     // Playwright 的 WebKit 模擬不了「沒有 hover」→ 只守規則還在：樣子寫在最外層、(hover: none) 裡才開 content
     // 整列外連的列（合作企業、規章）也是，那一顆是 share（user 2026-11-25）
-    const tap = await d.evaluate(() => [['.page-body a.item-row[href]:not([target="_blank"])::after', 'next.svg'], ['.page-body a.item-row[href][target="_blank"]::after', 'share.svg']].map(([sel, svg]) => { let base = null, on = false;
+    const tap = await d.evaluate(() => [['.page-body a.item-row[href]:not([target="_blank"])::after', '--i-next'], ['.page-body a.item-row[href][target="_blank"]::after', '--i-share']].map(([sel, svg]) => { let base = null, on = false;
       for (const sh of document.styleSheets) { let rs; try { rs = sh.cssRules; } catch { continue; }
         for (const r of rs) {
           if (r instanceof CSSStyleRule && r.selectorText === sel) base = [r.style.position, r.style.top, r.style.right, r.style.cssText.includes(svg)].join();
@@ -2149,7 +2162,7 @@ const menuGo = async (page, href) => { await openMenu(page); await page.waitForT
       // 名字從 icon 右邊隔一個 bar gap（桌面 24）起、跟 menu 骨牌一樣高
       doc: (a => { const s = getComputedStyle(a, '::before'), cs = getComputedStyle(a), m = /** @type {Element} */ (document.querySelector('.menu-btn .bar-rect')).getBoundingClientRect().height, t = document.createRange();
         t.selectNodeContents(a);
-        return [/doc\.svg/.test(s.maskImage || s.webkitMaskImage), cs.display, cs.columnGap, Math.abs(t.getBoundingClientRect().left - (a.getBoundingClientRect().left + parseFloat(s.width) + 24)) < 1,
+        return [/icon-doc/.test(s.maskImage || s.webkitMaskImage), cs.display, cs.columnGap, Math.abs(t.getBoundingClientRect().left - (a.getBoundingClientRect().left + parseFloat(s.width) + 24)) < 1,
           Math.abs(parseFloat(s.height) - m) < 0.5,
           // icon 比字高（名字一行）＝這一列的高＝icon＋上下各半個行距（user 2026-11-25：「如果是icon比較大的話，這個gap需要加上文字的line height，如果是文字比較高的話，則不需要」）
           Math.abs(a.getBoundingClientRect().height - (parseFloat(s.height) + parseFloat(cs.lineHeight) - parseFloat(cs.fontSize))) < 0.5].join(); })(/** @type {Element} */ (b.querySelector('.link-list a'))) }));
@@ -2268,12 +2281,13 @@ const menuGo = async (page, href) => { await openMenu(page); await page.waitForT
     await o.waitForTimeout(7000);   // 比一圈（6 秒）久
     assert(await name(o) === n0 && (await o.textContent('.logo-word')).length > 0, 'object：游標在上面的時候不換下一個');
     // 中文版的名字＝英文在上、中文在下，同系名那張圖（user 2026-12-02：「這個應該是上下排列，跟logo一樣…英中之間的gap」）：英文的頂對骨牌的頂、英文底到中文頂 18.94（viewBox 單位）
-    // ＝行框（line-height 1）上的位置：英文行框頂在骨牌頂上 3.83、兩行行框之間 15.56、中文行框底在骨牌頂下 72.03（chrome.css .logo-word.is-two 那段的算式）
+    // ＝行框（line-height 1）上的位置：英文行框頂在骨牌頂上 3.83、兩行行框之間 14.06、中文行框底在骨牌頂下 70.53（chrome.css .logo-word.is-two 那段的算式；
+    // 2026-12-02 中文那行往上 1.5＝筆畫的底不掉到帶外面，原本 15.56／72.03；字排在 viewBox 的單位上再縮＝每個畫面寬都一樣，量的是畫出來的框）
     { const w = await o.evaluate(() => { const l = /** @type {Element} */ (document.querySelector('.site-logo')), w = /** @type {Element} */ (l.querySelector('.logo-word:not(.logo-ruler)'));
         const b = /** @type {Element} */ (l.querySelector('.logo-block')).getBoundingClientRect(), u = b.height / 70, [e, z] = [...w.children].map(s => s.getBoundingClientRect());
         return { two: w.classList.contains('is-two'), n: w.children.length, zh: w.children[1]?.className, en: /^[\x20-\x7e]+$/.test(w.children[0]?.textContent || ''),
           etop: +((e.top - b.top) / u).toFixed(2), gap: +((z.top - e.bottom) / u).toFixed(2), zbot: +((z.bottom - b.top) / u).toFixed(2) }; });
-      assert(w.two && w.n === 2 && w.zh === 'is-zh' && w.en && Math.abs(w.etop + 3.83) < 0.5 && Math.abs(w.gap - 15.56) < 0.5 && Math.abs(w.zbot - 72.03) < 0.5,
+      assert(w.two && w.n === 2 && w.zh === 'is-zh' && w.en && Math.abs(w.etop + 3.83) < 0.5 && Math.abs(w.gap - 14.06) < 0.5 && Math.abs(w.zbot - 70.53) < 0.5,
         `object：中文版的名字＝英文在上、中文在下、間距同系名那張圖（${JSON.stringify(w)}）`); }
     // 平常自己繞直軸轉（user 2026-11-27：「一進場的時候，這個模型會360°在自己旋轉，如果我們drag它的話則是我們決定它的旋轉角度，離開時則回到預設狀態」）：
     // 按住不動＝停住、拖＝照拖的轉、放開＝接著自己轉（原本平常停在正面、不動）
@@ -2332,15 +2346,16 @@ const menuGo = async (page, href) => { await openMenu(page); await page.waitForT
         return l.dataset.mode === 'text' && !l.hasAttribute('data-busy') && !!document.querySelector('.logo-word')?.textContent?.includes(document.querySelector('.object-canvas')?.getAttribute('aria-label') || '\0'); }, null, { timeout: 12000 }).then(() => true, () => false);
       const w1 = await p.$eval('.logo-word', w => w.textContent);
       assert(follow && w1 !== w0, `手機：dialog 裡露著名字照樣換下一個、logo 跟著換成新的名字（${w0} → ${w1}）`); }
-    await p.tap('.object-canvas');
-    assert(await lg(p, 'obj', 'stroke') && await p.$eval('#figure-dialog', d => d.open), '手機：點 object＝收起名字（換回 stroke），dialog 不關');
+    // dialog 開著就一直是名字、點它不收（user 2026-12-02：「手機上打開ASCII的時候，應該保持文字mode的logo，不需要點擊變成stroke mode」；11-27 是點一下收起／再露）
+    await p.tap('.object-canvas'); await p.waitForTimeout(900);
+    assert(await lg(p, 'obj', 'text') && await p.$eval('#figure-dialog', d => d.open), '手機：dialog 裡點 object＝名字照舊露著（不換回 stroke），dialog 不關');
     // 拖著＝露出名字、放開回到拖之前（user 2026-11-27：「手機上應該是drag的時候，要顯示它的名字」）。WebKit 模擬不了觸控拖曳 → 直接發 pointer 事件（pointerType touch）
     { const ev = (/** @type {string} */ type, /** @type {number} */ dx) => p.$eval('.object-canvas', (c, [t, d]) => { const r = c.getBoundingClientRect();
         c.dispatchEvent(new PointerEvent(/** @type {string} */ (t), { bubbles: true, pointerId: 1, pointerType: 'touch', isPrimary: true, clientX: r.left + r.width / 2 + +d, clientY: r.top + r.height / 2 })); }, [type, dx]);
       await ev('pointerdown', 0); await ev('pointermove', 30);
       const during = await lg(p, 'obj', 'text');
       await ev('pointerup', 30);
-      assert(during && await lg(p, 'obj', 'stroke') && await p.$eval('#figure-dialog', d => d.open), `手機：拖著 object＝露出名字、放開回到 stroke、dialog 不關（拖著的時候露了：${during}）`); }
+      assert(during && await lg(p, 'obj', 'text') && await p.$eval('#figure-dialog', d => d.open), `手機：dialog 裡拖 object＝名字照舊露著、放開也是、dialog 不關（拖著的時候露了：${during}）`); }
     await p.tap('.figure-obj-close');   // object 沒有 ‹ X ›，關閉＝右下角那顆骨牌（user 2026-11-24）
     // dialog 淡完（--dur-fade）才 close、畫布才搬回去 → 等它，不是按完馬上查
     const back = await p.waitForFunction(() => document.querySelector('.object-canvas')?.parentElement?.classList.contains('site-chrome'), null, { timeout: 5000 }).then(() => true, () => false);
@@ -2414,6 +2429,9 @@ const menuGo = async (page, href) => { await openMenu(page); await page.waitForT
     { const f = await fades(), cut = f.filter(d => d.stops[2] < d.h - 0.5), band = await l.evaluate(() => innerHeight - parseFloat(getComputedStyle(/** @type {Element} */ (document.querySelector('#page-content'))).paddingBottom));
       assert(f.every(d => d.stops.length === 4) && f[0].cur && f[0].stops[1] <= 0 && f[0].stops[2] >= f[0].h && cut.length > 0 && cut.every(d => d.stops[3] > d.stops[2] && d.top + d.stops[3] <= band + 0.5),
         `橫向手機段落導覽：排不進＝底下那幾格淡出、淡到底列上緣為止，頂端與目前那格不淡（${JSON.stringify(f)}，底列上緣 ${band}）`);
+      // 淡完的地方離 menu 鈕的骨牌至少 lg（32px；user 2026-12-02 直式：「這個nav 底部的fade應該要跟menu btn有更大的距離，目前感覺太靠近了」；原本淡到骨牌的頂為止）
+      { const mb = (await rect(l, '.site-bar .menu-btn .bar-rect')).top, end = Math.max(...f.map(d => d.top + d.stops[3]));
+        assert(mb - end >= 31.5, `段落導覽：底下淡完的地方離 menu 鈕 ≥ 32（淡到 ${end.toFixed(1)}、menu 鈕的頂 ${mb.toFixed(1)}）`); }
       await l.tap(`.section-nav-dot[data-i="${f.length - 1}"]`);
       await l.waitForFunction(() => document.querySelector('.section-nav-dot:last-child')?.hasAttribute('aria-current'), null, { timeout: 5000 }).catch(() => {});
       await l.waitForTimeout(500);
@@ -2561,7 +2579,7 @@ const menuGo = async (page, href) => { await openMenu(page); await page.waitForT
       return { stage: { l: stage.left, r: stage.right, h: stage.height }, body: /** @type {Element} */ (document.querySelector('.works')).getBoundingClientRect().width, mode: /** @type {HTMLElement} */ (document.querySelector('.works')).dataset.mode,
         items: [...document.querySelectorAll('.works .work')].map(el => { const e = /** @type {HTMLElement} */ (el), r = e.getBoundingClientRect(), s = getComputedStyle(e), hit = /** @type {HTMLButtonElement} */ (e.querySelector('.work-hit'));
           const icon = e.querySelector('.work-hit .icon');
-          return { id: e.dataset.vid || /** @type {HTMLImageElement} */ (e.querySelector('img')).src.split('/').pop(), pos: e.dataset.pos, l: r.left, r: r.right, t: r.top, w: r.width, h: r.height, o: +s.opacity, z: s.zIndex, blur: s.filter,
+          return { id: e.dataset.vid || /** @type {HTMLImageElement} */ (e.querySelector('img')).src.split('/').pop().split('?')[0], pos: e.dataset.pos, l: r.left, r: r.right, t: r.top, w: r.width, h: r.height, o: +s.opacity, z: s.zIndex, blur: s.filter,
             hit: !hit.disabled, label: hit.getAttribute('aria-label'), icon: icon ? +getComputedStyle(icon).opacity : null }; }) };
     });
     let s = await works();
@@ -2573,6 +2591,10 @@ const menuGo = async (page, href) => { await openMenu(page); await page.waitForT
       `作品：亮色的頁走進來＝深色、深色模式鈕藏起來（user 2026-11-23）、沒有右圖、內容置中、底列有排法鈕（${JSON.stringify(env)}、內容 ${art.left}～${art.left + art.width}）`);
     assert(s.items.map(x => x.id).join() === 'f2,f3,PLaaa-v,PLbbb-v,f1' && yt.slice().sort().join() === 'PLaaa,PLbbb',
       `作品：圖片欄位的圖（不是圖、刪掉的不出）＋播放清單拆出來的影片（私人的不出、同一個清單只抓一次）、順序打亂（${s.items.map(x => x.id).join()}；YouTube ${yt.join()}）`);
+    // 排在版面上的圖＝跟後台要縮過的版本（?width=內文欄寬 × 螢幕倍率、取到 200 的倍數；1280 寬＝568 → 600），比它窄的用原檔；原檔記在 data-full、放大才用
+    // （user 2026-12-02：「作品圖應該改成webp了吧，還是很大的話，是不是要降解析度？」——檔已經是 WebP，大的是像素）
+    { const im = await w.$$eval('.works .work[data-kind="image"] img', is => is.map(i => `${(i.getAttribute('src') || '').split('/').pop()}|${(/** @type {HTMLElement} */ (i).dataset.full || '').split('/').pop()}`).sort().join());
+      assert(im === 'f1?width=600&quality=80|f1,f2?width=600&quality=80|f2,f3|', `作品：版面上的圖用縮過的版本、原檔記著給放大用，本來就小的照原檔（${im}）`); }
     const [c, L, R, v] = ['f2', 'f1', 'f3', 'PLaaa-v'].map(byId);
     { const wide = byId('PLbbb-v');   // 影片照真正的比例（YouTube videos.list 的 player；user 2026-11-24：總覽要 Pinterest 那種錯落）
       assert(Math.abs(wide.w / wide.h - 1000 / 420) < 0.01, `作品：影片照它真正的比例（寬銀幕 1000×420、不是一律 16:9；${wide.w}×${wide.h}）`); }
@@ -2682,6 +2704,7 @@ const menuGo = async (page, href) => { await openMenu(page); await page.waitForT
     // 手機只有總覽、沒有切換鈕（user 2026-12-02：「我想要作品在手機上，就是只有pinnterest的模式，沒有影院的，所以也不需要有切換的btn」）：
     // 放映中把版面縮到手機＝換成總覽、鈕藏起來；直接在手機開＝一開始就是總覽。原本手機也有放映（舞台扣左右內距、剛好一屏鎖住）＋切換鈕
     const ph = () => w.evaluate(() => `${document.querySelector('.works')?.getAttribute('data-mode')}/${getComputedStyle(/** @type {Element} */ (document.querySelector('.bar-works'))).display}`);
+    await w.waitForSelector('#site-header .bar-works', { state: 'attached' });   // 殼（header.html）注入了才有那顆鈕
     const wide = await ph();
     await w.setViewportSize({ width: 390, height: 844 }); await w.waitForTimeout(800);
     const shrunk = await ph();
@@ -2919,11 +2942,20 @@ const menuGo = async (page, href) => { await openMenu(page); await page.waitForT
     await c.route(/\/items\/curriculum_page\?/, ok({ lead_zh: '課程導言', lead_en: 'Curriculum lead', image: file('hero', 2800, 1000) }));
     await c.goto(base + '/pages/curriculum.html');
     await c.waitForFunction(() => document.querySelectorAll('main .page-section').length === 1);
-    { const hi = await c.evaluate(() => { const i = /** @type {HTMLImageElement | null} */ (document.querySelector('main .page-hero-img + .page-lead')?.previousElementSibling ?? null), b = /** @type {Element} */ (document.querySelector('main .page-body'));
-        if (!i) return null; const r = i.getBoundingClientRect(), cs = getComputedStyle(b);
+    // 圖包在 div.page-hero-img 裡（user 2026-12-02：「hero的圖片都加上中空板的效果吧」「跟老師的那個是一樣的」）：中空板的畫布掛在框裡、蓋滿整個框（thumb-board.js；DECOR 開著才有）
+    { const hi = await c.evaluate(() => { const box = document.querySelector('main .page-hero-img + .page-lead')?.previousElementSibling ?? null, i = box?.querySelector('img'), b = /** @type {Element} */ (document.querySelector('main .page-body'));
+        if (!box || !i) return null; const r = box.getBoundingClientRect(), ir = i.getBoundingClientRect(), cs = getComputedStyle(b);
         return { src: i.src.split('/').pop(), top: Math.round(r.top), w: Math.round(r.width - (b.getBoundingClientRect().width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight))), h: Math.round(r.height), fit: getComputedStyle(i).objectFit,
-          gap: Math.round(/** @type {Element} */ (i.nextElementSibling).getBoundingClientRect().top - r.bottom) }; });
-      assert(hi && /^hero/.test(hi.src) && hi.top === 112 && hi.w === 0 && hi.h === 256 && hi.fit === 'cover' && hi.gap === 24, `接後台：課程的 Hero 圖＝貼起始線、導言在下面隔 md、內文欄寬、高 16rem、cover（${JSON.stringify(hi)}）`); }
+          img: Math.abs(ir.width - r.width) < 0.5 && Math.abs(ir.height - r.height) < 0.5, gap: Math.round(/** @type {Element} */ (box.nextElementSibling).getBoundingClientRect().top - r.bottom) }; });
+      assert(hi && /^hero/.test(hi.src) && hi.top === 112 && hi.w === 0 && hi.h === 256 && hi.fit === 'cover' && hi.img && hi.gap === 24, `接後台：課程的 Hero 圖＝貼起始線、導言在下面隔 md、內文欄寬、高 16rem、cover（${JSON.stringify(hi)}）`);
+      // 畫布建好時還沒排過（下一幀才量位置）＝等它跟框一樣大
+      const bd = !DECOR || await c.waitForFunction(() => { const x = document.querySelector('main .page-hero-img'), k = x?.querySelector('.thumb-board'); if (!x || !k) return false;
+        const a = x.getBoundingClientRect(), z = k.getBoundingClientRect(); return Math.abs(z.width - a.width) < 1 && Math.abs(z.height - a.height) < 1 && Math.abs(z.top - a.top) < 1; }, null, { timeout: 3000 }).then(() => true, () => false);
+      assert(bd, '接後台：Hero 圖上有中空板的畫布、蓋滿整個框');
+      // 板條照老師那張照片的寬算、不照 Hero 自己的寬（user 2026-12-02：「應該要跟師資的那個一樣，比照那個」）：thumb-board.js 讀圖上的 --board-unit（註冊成長度＝算好的 px）
+      const bu = await c.evaluate(() => { const i = /** @type {Element} */ (document.querySelector('main .page-hero-img > img')), p = document.createElement('i'); p.style.cssText = 'position:absolute;width:var(--item-thumb-w)'; document.body.append(p);
+        const w = p.getBoundingClientRect().width; p.remove(); return { unit: parseFloat(getComputedStyle(i).getPropertyValue('--board-unit')), w }; });
+      assert(bu.w > 0 && Math.abs(bu.unit - bu.w) < 0.5, `接後台：Hero 的中空板基準寬＝清單縮圖／老師照片的寬（${JSON.stringify(bu)}）`); }
     const cur = await c.evaluate(() => ({ year: document.querySelector('main h2')?.textContent, rows: [...document.querySelectorAll('main .item-list > li')].map(li => li.querySelector('h3')?.textContent + '/' + li.querySelector('p')?.textContent + '/' + (li.querySelector('details') ? 'fold' : 'div')).join() }));
     assert(cur.year === '二年級' && cur.rows === '必修課 A/必修課/fold,選修課/選修/div', `接後台：課程依年級分段、必修在前、介面文字換字、沒說明＝不能點（${JSON.stringify(cur)}）`);
 

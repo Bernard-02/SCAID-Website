@@ -8,8 +8,7 @@ interface SCAIDHelpersAPI {
   siteBase: string;
   sitePath(path: string): string;
 
-  // 版型判斷（版型看寬度、互動看輸入）
-  isMobileLayout(): boolean;
+  // 輸入判斷（版型看 tailwind screens 的名字，不在這裡）
   canHover(): boolean;
 }
 

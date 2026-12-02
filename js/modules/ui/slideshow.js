@@ -6,7 +6,8 @@
  * 最後一張後面接回第一張（環狀）。張數不夠「框寬＋一張」那麼長＝複製幾份接在後面（aria-hidden、不能 Tab），不然繞回來時會空一段。
  * 點一張（兩側糊掉的那段裡的＝下一張／上一張）＝滑到框的正中，接著再走；鍵盤 Tab 到一張也是。
  * 滑鼠在上面照走（user 2026-11-26：「hover marquee中的圖片不需要停止」）；鍵盤聚焦在裡面＝慢慢停下來、離開再慢慢走起來；減少動態＝不走、點了直接跳到正中。只有一張＝不走、在正中。
- * 位置每幀照「走了多遠」算（transform），不靠 CSS 過場。
+ * 位置每幀照「走了多遠」算（transform），不靠 CSS 過場：照片都在一條軌道（.slide-track）裡，每一幀只移軌道，照片自己的位置只在繞到另一頭時才改（place）。
+ * 只有真的在畫面裡的輪播在跑。
  * 框的左右兩側＝淡出＋模糊（樣子全在 page.css「輪播兩側的淡出＋模糊」，跟相簿、作品頁放映共用）：這裡只插 .slide-blur 的那一層、把照片和它包進 .slide-strip。
  * 框高：兩張以上＝一律同一個高（CSS max-height）：桌面（≥768）16rem＝同「跨領域」那種小節的單圖（user 2026-11-26），
  * 手機＝相簿那排的高 6rem（page.css；user 2026-11-27：「about輪播的圖片應該要再小一點，跟accordion的gallery一樣大」「這個比例不要調整到pc的，pc還是要原本的scale」）；
@@ -48,7 +49,12 @@ export function initSlideshow() {
     blur.innerHTML = '<i></i>';   // 一層（page.css .slide-blur > i）
     const strip = document.createElement('div');   // 照片＋模糊那一層：兩側淡出、超出的切掉（page.css .slide-strip）
     strip.className = 'slide-strip';
-    strip.append(...slides, blur);
+    // 照片都放在一條軌道裡、每一幀只移這一條（2026-12-02；原本每張照片各寫一個 transform＝每一幀十幾個元素重算樣式、整塊重畫，
+    // 關於頁量到每幀約 4.7ms，iPad 上很吃力；改完約 1ms）
+    const track = document.createElement('div');
+    track.className = 'slide-track';
+    track.append(...slides);
+    strip.append(track, blur);
     root.append(strip);
     // 報讀名稱＝圖的 alt（那一段／小節的標題，cms-pages.js imgAttrs）＋第幾張
     slides.forEach((s, i) => { const a = s.querySelector('img')?.dataset; setLabel(s, `${a?.zhAlt ? `${a.zhAlt} ` : ''}第 ${i + 1} 張圖片`, `${a?.enAlt ? `${a.enAlt} ` : ''}Image ${i + 1}`); });
@@ -60,7 +66,14 @@ export function initSlideshow() {
     /** @type {{ from: number, to: number, t0: number } | null} */ let glide = null;
     // 第 j 張的左緣在框的哪裡：整圈長 T、往左走了 o；左邊留 M（最寬一張＋gutter）＝走出框才繞到最後面
     const xOf = (/** @type {number} */ j) => n < 2 ? (box - w[j]) / 2 : mod(b[j] - o + M, T) - M;
-    const place = () => items.forEach((s, j) => { s.style.transform = `translateX(${xOf(j)}px)`; });
+    /** @type {number[]} */ const lap = [];   // 每張照片現在排在第幾圈（變了才重寫它的位置；layout 重排時清掉）
+    // 軌道往左移 o（只留一圈以內的餘數）；每張照片在軌道上的位置＝b[j] 減掉它繞過的圈數 × T，只有繞到另一頭的那一下才變。兩個加起來＝xOf(j)
+    const place = () => {
+      if (n < 2) { items[0].style.transform = `translateX(${xOf(0)}px)`; return; }
+      const turn = Math.floor(o / T);
+      track.style.transform = `translateX(${T * turn - o}px)`;
+      items.forEach((s, j) => { const k = Math.floor((b[j] - o + M) / T) + turn; if (k !== lap[j]) { lap[j] = k; s.style.transform = `translateX(${b[j] - T * k}px)`; } });
+    };
     /** 第 j 張滑到框的正中（往近的那邊走） @param {number} j */
     const center = (j) => {
       if (n < 2 || j < 0) return;
@@ -81,12 +94,13 @@ export function initSlideshow() {
       while (items.length < k * n) {
         const c = /** @type {HTMLButtonElement} */ (slides[items.length % n].cloneNode(true));
         setLabel(c); c.tabIndex = -1; c.setAttribute('aria-hidden', 'true');
-        strip.insertBefore(c, blur); items.push(c);
+        track.append(c); items.push(c);
       }
       while (items.length > k * n) items.pop()?.remove();
       w = items.map((_, j) => one[j % n]);
       b = w.map((_, j) => w.slice(0, j).reduce((a, x) => a + x + gap, 0));
       T = k * L;
+      lap.length = 0;   // 每張排在哪變了＝位置全部重寫（place）
       items.forEach((s, j) => { s.style.width = `${w[j]}px`; });
       if (Number.isNaN(o)) o = w[0] / 2 - box / 2;   // 一開始第一張在正中
       place();
@@ -111,17 +125,24 @@ export function initSlideshow() {
       place();
       raf = requestAnimationFrame(tick);
     };
-    // 快到畫面裡才跑；被框切掉的圖瀏覽器當它看不到＝lazy 不載，走進框才冒出來 → 第一次快到畫面裡就整組一起載
+    // 快到畫面裡（前後一屏）＝整組的圖先載下來：被框切掉的圖瀏覽器當它看不到＝lazy 不載，走進框才冒出來
+    const near = new IntersectionObserver((es) => {
+      if (!es.some(e => e.isIntersecting)) return;
+      root.querySelectorAll('img[loading="lazy"]').forEach(i => { /** @type {HTMLImageElement} */ (i).loading = 'eager'; });
+      near.disconnect();
+    }, { rootMargin: '100%' });
+    near.observe(root);
+    // 真的在畫面裡才跑（2026-12-02；原本前後一屏的也在跑＝關於頁同時跑三、四個，看得到的只有一兩個）。
+    // 跑的時候軌道才自己一層（page.css .slide-track.is-live）：離開畫面就收掉，十幾個輪播常駐各一層很佔記憶體
     const io = new IntersectionObserver((es) => {
       inView = es.some(e => e.isIntersecting);
-      if (!inView) return;
-      root.querySelectorAll('img[loading="lazy"]').forEach(i => { /** @type {HTMLImageElement} */ (i).loading = 'eager'; });
-      run();
-    }, { rootMargin: '100%' });
+      track.classList.toggle('is-live', inView && n > 1);
+      if (inView) run();
+    });
     io.observe(root);
     // 視窗寬變了＝欄寬變、框高跟每張的寬重算。不用 ResizeObserver 盯框：layout 會改框的高，在它的回呼裡改自己的大小＝「ResizeObserver loop」
     window.addEventListener('resize', layout);
-    registerPageCleanup(() => { cancelAnimationFrame(raf); io.disconnect(); window.removeEventListener('resize', layout); });
+    registerPageCleanup(() => { cancelAnimationFrame(raf); near.disconnect(); io.disconnect(); window.removeEventListener('resize', layout); });
     slides.forEach(s => s.querySelector('img')?.addEventListener('load', layout));   // 圖載好＝照它真的比例重排
     // 鍵盤聚焦才算（滑鼠點了按鈕也會聚焦，算進去的話點完移開還是停著）；Tab 到的那張滑到正中
     root.addEventListener('focusin', e => {

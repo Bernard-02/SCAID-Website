@@ -4,10 +4,11 @@
  * 要調整＝先改試驗場、再把改到的那幾段照原文抽過來。標「網站自己的（試驗場沒有）」或註解寫「網站：」的那幾段，試驗場沒有。
  * 游標一動就畫出光（WebGL 的光跡「光有 movement」＋筆觸試驗場的筆刷），光自己會淡掉；隔著看得見的中空板（板條錯位、反光、邊線）。
  * 網站用的設定（user 2026-11-26 選的）：中空板＝看得見、筆刷＝整支筆（開站、換頁、定時隨機換一支）、錯位 1.5、深淺 100%、
- * 濃度＝bg.css 畫布的 opacity；光的顏色：白天＝粉彩，夜晚＝粉 #f4b3c6 一種光（2026-12-02 起；原本夜晚隨機抽「原來的光」或「粉彩」）。
+ * 濃度＝bg.css 畫布的 opacity；光的顏色：白天、夜晚都是粉 #f4b3c6 一種光（2026-12-02 起；原本白天粉彩、夜晚隨機抽「原來的光」或「粉彩」）。
  * main.js 開機叫一次（BG 開關）；畫布在 <main> 外面＝換頁不重來。減少動態、強制色彩＝不放（列印 bg.css 藏）
  */
 import { SHADERS } from './bg-shaders.js';
+import { IPAD, IPAD_MS } from './motion.js';
 
 export function initBg() {
   // ── 網站自己的（試驗場沒有）──
@@ -28,10 +29,10 @@ export function initBg() {
   // out＝這支筆在紙上的樣子（黑底、越白＝越多）、prev＝這一幀下筆前的 out、crop＝要傳給 shader 的那一塊、pa／pb＝縮小放大（糊）用
   // 網站：畫布放進 <body> 最前面、固定滿版、不吃指標、z -1（css/components/bg.css；濃度＝它的 opacity）
   const view = document.createElement('canvas'); view.className = 'bg'; view.setAttribute('aria-hidden', 'true'); document.body.prepend(view);
-  const live = mk(), liveH = mk(), liveA = mk(), tmp = mk(), tmp2 = mk(), tmp3 = mk(), tmp4 = mk(), out = mk(), prev = mk(), crop = mk(), pa = mk(), pb = mk();
+  const live = mk(), liveH = mk(), liveA = mk(), tmp = mk(), tmp2 = mk(), tmp3 = mk(), tmp4 = mk(), out = mk(), crop = mk(), pa = mk(), pb = mk();   // 網站：試驗場這一行還有 prev＝一張全螢幕的畫布、配了從來沒畫（iPad 上 8.7MB），這一行、下一行的 px、fit 裡的清單各少它一個（2026-12-02）
   const lx = live.getContext('2d'), hx = liveH.getContext('2d'), mx = liveA.getContext('2d');
   const tx = tmp.getContext('2d'), t2 = tmp2.getContext('2d'), t3 = tmp3.getContext('2d'), t4 = tmp4.getContext('2d');
-  const ox = out.getContext('2d'), px = prev.getContext('2d'), cx = crop.getContext('2d');
+  const ox = out.getContext('2d'), cx = crop.getContext('2d');
   let W = 0, H = 0, DPR = 1;   // 畫布的大小（CSS px）、畫在幾倍的解析度
   // ── 舊試驗場：在裝置像素上做事／回到平常的座標 ──
   const dev = (ctx, box, fn) => { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.beginPath(); ctx.rect(box[0], box[1], box[2], box[3]); ctx.clip(); fn(); ctx.restore(); };
@@ -569,28 +570,21 @@ void main() {
     { id: 'pen', u: 2, name: '整支筆', say: '整道光換成那支筆畫的：粗細、力度、飛白都是筆自己的。' },
   ];
   // 光的顏色（uTint／uPal）：user 2026-11-26——白天的版本像水墨，要一組比較輕、比較有活力、夜晚也能用的配色；「原來的光」要留著、不能動。
-  // 一組五個顏色，鋪成整片慢慢漂的漸層（shader 的 paletteAt）。顏色的條件：白紙上夠鮮明、暗底上也亮＝中間偏亮、飽和的顏色，不用粉彩（白紙上會看不到）
-  const SHARED = '五個淡色排成一條很長的漸層：同一個時間整個畫面只有相鄰的一兩個顏色，隨時間慢慢輪到下一個（大約 8 秒一個顏色）。最濃就是那個顏色本身：夜晚不燒成白，白天不變黑。深淺＝顏色離白多遠，越小越淡。';
-  const ONE = '一個顏色的光，不跟別的顏色混。最濃的地方就是色票的顏色；光越少越透，透出後面的底色。濃度 100 才是色票本來的顏色（70＝混了三成的底色）。';
+  const ONE ='一個顏色的光，不跟別的顏色混。最濃的地方就是色票的顏色；光越少越透，透出後面的底色。濃度 100 才是色票本來的顏色（70＝混了三成的底色）。';
   const PALS = [
     { id: 'orig', name: '原來的光', say: '代碼自己的光，沒有動。夜晚是藍白的光；白天是整張反過來，藍黑的墨。' },
-    // user 2026-11-26：先給的三組（糖果、晨光、海風：高飽和）「都太像蘋果了，需要一個飽和度沒那麽高的，更 pastel 一點的」→ 換掉。
-    // 粉彩＝乾淨、偏亮；霧＝再灰一點、深一點（白紙上比較看得到）
-    // 同一天：「顔色應該是淡淡的那種，不是渾濁的」→ 霧（摻灰的）拿掉；粉彩改成乾淨的淡色＝純色只加白、不加灰（最亮的那一個色頻是滿的）、
-    // 照色相的順序排（相鄰兩色混起來不經過灰）。渾濁的其他來源在 shader 的 + COLOR 那幾段
-    { id: 'pastel', name: '粉彩', colors: ['#ffbdcd', '#ffd4b8', '#c7ffe1', '#bcdcff', '#d9c4ff'], say: SHARED },   // 綠比別的顏色搶眼＝薄荷再淡一點
     // 夜晚的四種光（user 2026-12-02：「f26b2a、f4b3c6、f3d98a、f5d10e 在dark mode的色票改成上面的，是四種光，不是組合的色票」）：one＝一個顏色一種光、不混在一起（uTint 2）。
     // 夜晚的底是藍的：光用加的（screen）疊上去，橙色會變成藕色、黃色變成卡其 → 這四種是直接蓋在頁面上（shader 的 + ONE：沒有光的地方畫布是透明的），最濃＝色票的顏色
     { id: 'pink', name: '粉', colors: ['#f4b3c6'], one: true, say: ONE },
   ];
-  const NIGHT = PALS.find((p) => p.id === 'pink');   // 夜晚用的那一種（user 2026-12-02 比完上面幾種：「決定了，就用粉色好了」；之前是這幾種裡抽一種）
+  const LIGHT = PALS.find((p) => p.id === 'pink');   // 白天、夜晚都用的那一種（user 2026-12-02 比完上面幾種：「決定了，就用粉色好了」＝夜晚，同一天：「白天也改成粉色好了」；之前夜晚是這幾種裡抽一種、白天是粉彩）
   // uPal 有五格：不到五個顏色就輪著填（一個＝五格都是它；兩個＝甲乙甲乙甲，頭尾同色＝繞一圈接得起來）
   for (const p of PALS) if (p.colors) p.flat = new Float32Array(Array.from({ length: 5 }, (_, i) => p.colors[i % p.colors.length]).flatMap((h) => hex2rgb(h).map((v) => v / 255)));
   // bend（uBend）＝錯位：每塊板條把 (1 + bend) 倍自己寬的畫面擠進來，光在板條的邊上就接不起來。代碼原樣是 0——它的位移在邊上剛好是 0，線是連的
   // 網站用的設定（user 2026-11-26：「選用看得見的版本，濃度是70%，深淺100%…筆刷用整隻筆，其他的參數保留預設，錯位改成1.5」）：
-  // 中空板看得見、整支筆、錯位 1.5；濃度是畫布的 opacity（bg.css：白天 80%、夜晚 100%）；配色照白天／夜晚換（showMode）；
+  // 中空板看得見、整支筆、錯位 1.5；濃度是畫布的 opacity（bg.css：白天 80%、夜晚 100%）；配色＝粉（LIGHT），白天、夜晚都是（user 2026-12-02：「白天也改成粉色好了」；原本白天粉彩、照白天／夜晚換）；
   // paned false＝夜晚沒有玻璃板＝沒有光的板子跟底色一樣（user 2026-12-02：「夜晚則是用看得見，且沒有玻璃板」；同一天稍早我先設成留 0.5）。glass＝有的時候留幾成（試驗場的拉桿）
-  let look = LOOKS[2], mode = MODES[2], bend = 1.5, pal = PALS[1], paned = false, glass = 0.5;
+  let look = LOOKS[2], mode = MODES[2], bend = 1.5, pal = LIGHT, paned = false, glass = 0.5;
   let depth = 1;   // 配色的深淺（uDepth）：1＝色票上的樣子
 
   // ═══ 每一幀 ═══
@@ -730,6 +724,8 @@ void main() {
   function frame(ts) {
     raf = 0;
     if (!bufs.length) return;
+    // ── 網站自己的（試驗場沒有）── iPad 一秒最多畫 30 張（motion.js IPAD）：這一幀不畫、排下一幀；這段時間的筆跡照樣收在 pend 裡、下一張一起畫。重搬引擎時要留著
+    if (IPAD.matches && last && ts - last < IPAD_MS) { raf = requestAnimationFrame(frame); return; }
     const raw = last ? ts - last : 16, dt = Math.min(raw, 50) / 1000, now = performance.now(); last = ts;
     if (!still) time += dt;
     let box = null;
@@ -773,8 +769,16 @@ void main() {
     }
     // 光都淡完了、畫面不會再變就停（畫出邊線的那兩種樣子，邊線一直在動＝不停）；游標一動再開始。
     // 網站：放大 dialog 開著（背景是糊的）、全螢幕（看不到）也停，關了／退出全螢幕叫回來（檔尾）——重搬引擎時要留著
-    if (!dialog() && !document.fullscreenElement && (look.u && !still || now - active < 9000 || drips.length)) raf = requestAnimationFrame(frame); else last = 0;
+    // ── 網站自己的（試驗場沒有）── 沒有光就停（2026-12-02；user 同意：iPad 上很卡）。試驗場這一行是
+    //   (look.u && !still || now - active < 9000 || drips.length)
+    // ＝畫出邊線的樣子永遠不停。但照網站的設定（白天的紙是純白、板子上的殘光扣掉；夜晚沒有玻璃板），沒有光的時候整張畫布是空的——Edge 把整張讀回來：
+    // 白天 2,177,100 個點全是 255,255,255、夜晚全透明——卻每一幀照算三個全螢幕的 pass（最後一個每個點取樣約 100 次），沒人碰的時候 GPU 也一直在忙、
+    // 蓋在上面的毛玻璃跟著每一幀重算。改成最後一次畫（游標、手指＝active；流下來的漆＝drewAt）過了 IDLE 就停，碰了再醒（wake；point 之後都有叫）。
+    // IDLE 20 秒：同一點按著畫 10 秒再連點 6 下，最久 12 秒整張淡回全空（白天、夜晚都量過）＝停的那一張一定是空的、不會留一塊淡淡的光凍在那裡。
+    // 之後要是讓沒有光的板子看得到（paned 開回來、換回原來的光、LIGHT_DECAY 再調慢）＝這一行要跟著改回去或把 IDLE 拉長。重搬引擎時要留著
+    if (!dialog() && !document.fullscreenElement && (now - Math.max(active, drewAt) < IDLE || drips.length)) raf = requestAnimationFrame(frame); else last = 0;
   }
+  const IDLE = 20000;   // 網站：最後一次畫之後幾 ms 就停（上面 frame 結尾那一行）
   const wake = () => { active = performance.now(); raf ||= requestAnimationFrame(frame); };
 
   function fit(force) {
@@ -782,7 +786,7 @@ void main() {
     if (!w || !h || (force !== true && w === W && h === H)) return;
     W = w; H = h; DPR = SCALES[level]; S = null; pend.length = 0; stained = false;
     const cw = Math.round(w * DPR), ch = Math.round(h * DPR);
-    for (const c of [view, live, liveH, liveA, tmp, tmp2, tmp3, tmp4, out, prev]) { c.width = cw; c.height = ch; }
+    for (const c of [view, live, liveH, liveA, tmp, tmp2, tmp3, tmp4, out]) { c.width = cw; c.height = ch; }
     for (const c of [pa, pb]) { c.width = Math.ceil(cw / 2) + 2; c.height = Math.ceil(ch / 2) + 2; }
     home(lx, hx, mx);
     alloc(cw, ch);
@@ -829,12 +833,14 @@ void main() {
   addEventListener('touchcancel', () => { tap = null; leave(); }, { passive: true });
 
   // ── 網站自己的（試驗場沒有）──
-  // 白天／夜晚＝網站的 <html data-theme="dark">（預設淺色、不跟系統設定）。配色：白天＝粉彩；夜晚＝粉 #f4b3c6 一種光（NIGHT）
-  // （user 2026-12-02：先給了四個顏色「是四種光，不是組合的色票」、再加一個，在試驗場比完——含兩個顏色放一個色票的——「決定了，就用粉色好了」；
-  // 同一天更早是只有原來的光，11-26 起是原來的光或粉彩抽一種）。這一種是直接蓋在頁面上的（shader 的 + ONE：畫布沒有光的地方是透明的；bg.css 夜晚不混色、濃度 100%）
+  // 白天／夜晚＝網站的 <html data-theme="dark">（預設淺色、不跟系統設定）。配色：白天、夜晚都是粉 #f4b3c6 一種光（LIGHT，上面設定那一行）
+  // （user 2026-12-02：夜晚先給了四個顏色「是四種光，不是組合的色票」、再加一個，在試驗場比完——含兩個顏色放一個色票的——「決定了，就用粉色好了」；
+  // 同一天：「白天也改成粉色好了」——白天原本是粉彩（11-26 起）。夜晚同一天更早是只有原來的光，11-26 起是原來的光或粉彩抽一種）。
+  // 夜晚＝直接蓋在頁面上（shader 的 + ONE：畫布沒有光的地方是透明的；bg.css 夜晚不混色、濃度 100%）；白天＝shader 畫白紙、紙往粉染（畫布不透明、濃度 80%）。
+  // 顏色不用換了，換白天／夜晚只要重畫一幀（uDay 變了）
   const root = document.documentElement, isDay = () => root.dataset.theme !== 'dark';
   let night = null;
-  const showMode = () => { const n = !isDay(); if (n === night) return; night = n; pal = n ? NIGHT : PALS[1]; wake(); };
+  const showMode = () => { const n = !isDay(); if (n === night) return; night = n; wake(); };
   new MutationObserver(showMode).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
   showMode();
   // 換頁、每 8 秒（PEN_MS；user 2026-11-28，原本 15 → 10 → 5 秒）＝隨機換一支筆（user 2026-11-26：「背景換頁面的時候，會隨機切換不同的筆刷」「隔大概15s就換下一個brush」）：
