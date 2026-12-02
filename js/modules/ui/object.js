@@ -44,7 +44,7 @@ const clamp = (/** @type {number} */ v, /** @type {number} */ a, /** @type {numb
 /** @typedef {{ slug: string, zh: string, en: string, nv: number, nt: number, model?: Model, loading?: Promise<void>, failed?: boolean }} Item */
 /** @typedef {{ n: number, r: Uint16Array, x: Float32Array }} Strokes */
 
-const root = document.documentElement, wide = matchMedia('(min-width: 768px) and (hover: hover)');   // ＝tailwind.config.js screens.pc：只有 PC 出右圖
+const root = document.documentElement, wide = matchMedia('(min-width: 768px) and (min-height: 501px), (min-width: 768px) and (hover: hover)');   // ＝tailwind.config.js screens.desk＝HTML 的 desk:block：PC、iPad 出右圖（iPad user 2026-12-02 拿回來；11-23～12-02 只有 PC），手機（直、橫）是右下角那顆鈕
 /** @type {HTMLCanvasElement | null} */ let canvas = null;
 /** @type {CanvasRenderingContext2D} */ let g;
 /** @type {Element | null} */ let shell = null;
@@ -66,7 +66,7 @@ const off = () => root.hasAttribute('data-logo-still');   // 煙霧測試：整�
 const still = () => prefersReducedMotion();
 const slot = () => document.querySelector('#page-content .page-figure > *');
 const visible = () => !off() && !root.classList.contains('logo-moving') && (inDialog || (wide.matches && !!slot()));
-const names = () => !off() && !root.classList.contains('logo-moving') && !inDialog && !wide.matches && !!slot();   // PC 以外、有右圖的頁、沒打開：不畫，只輪名字給 logo
+const names = () => !off() && !root.classList.contains('logo-moving') && !inDialog && !wide.matches && !!slot();   // 手機（<768）、有右圖的頁、沒打開：不畫，只輪名字給 logo
 let nameTimer = 0;
 const dark = () => root.dataset.theme === 'dark';
 
@@ -182,11 +182,11 @@ function load(/** @type {Item} */ o) {
     o.model = refine({ v: Float32Array.from(p, x => x / 32767), n: Float32Array.from(n, x => x / 127), f: new Uint16Array(b, o.nv * 9 + o.nv % 2, o.nt * 3), t: new Float32Array(o.nv * 3), l: new Float32Array(o.nv) });
   }).catch(e => { console.warn('[object] 模型載入失敗', o.slug, e); o.failed = true; });
 }
-// 告訴 logo 現在是哪個 object（名字跟著網站語言）；看不到＝null
+// 告訴 logo 現在是哪個 object（名字跟著網站語言；中文版 logo 中英一起出，en 給它用）；看不到＝null
 function report() {
   const o = nxt || cur, zh = !root.lang.startsWith('en');
   if (canvas) canvas.setAttribute('aria-label', o ? (zh ? o.zh : o.en) : '');
-  logoObject(o && (visible() || names()) ? { text: zh ? o.zh : o.en, zh, reveal } : null);
+  logoObject(o && (visible() || names()) ? { text: zh ? o.zh : o.en, en: o.en, zh, reveal } : null);
 }
 // 換成 o：舊的出場、新的進場，兩個都照當下的姿態一直轉（user 2026-11-27：「我想要3d模型在切換的時候不停下旋轉，下一個應該銜接上一個模型，它們是不會停止旋轉的」；
 // 原本換的途中兩個都停住、舊的停在當下的角度、新的從正面進場，換完歸回正面）。每一根什麼時候開始淡＝照它落在哪一格（列 × 橫向的格）各抽一個時間點：

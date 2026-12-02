@@ -2,8 +2,9 @@
     <div class="site-container site-grid">
       <nav class="section-nav flex" aria-label="本頁段落" data-en-label="Sections on this page"></nav>
 
-      <article class="page-body col-span-full md:col-start-4 md:col-span-6 pc:col-start-2">
+      <article class="page-body col-span-full md:col-start-4 md:col-span-6 desk:col-start-2">
         <h1 class="sr-only" data-label="nav.curriculum" data-en="Curriculum">課程</h1>
+        <p class="page-lead"></p>   <!-- 同 pages/curriculum.html：Hero 圖插在它前面（cms-pages.js textPage），沒有它就量不到「課程的 Hero 圖」那條 -->
 
       <section class="page-section">
         <h2 data-label="curriculum.year.1" class="section-title" data-en="Year 1">一年級</h2>
@@ -247,6 +248,6 @@
       </article>
 
       <!-- TODO 圖片待 user 給 -->
-      <div class="page-figure hidden pc:block md:col-start-8 md:col-span-5"><div data-label="common.image" data-en="Image">圖片</div></div>
+      <div class="page-figure hidden desk:block desk:col-start-8 desk:col-span-5"><div data-label="common.image" data-en="Image">圖片</div></div>
     </div>
   </main>

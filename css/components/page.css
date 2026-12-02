@@ -2,7 +2,7 @@
    title＝Medium、內文＝Regular（user 2026-11-21；不用粗體），再靠字級＋間距分層；標題不 sticky。
    手機（user 2026-11-13 手機稿）：同一套三塊壓窄——左緣段落導覽＋返回鈕（對齊 menu 鈕）、中間內文由上往下、
    右圖收成底列右下角那顆鈕（長得跟 menu 鈕一樣，user 2026-11-23；原本在右緣中線上；點了放大蓋滿畫面，chrome.css .figure-btn／.figure-dialog）。內文左右各讓出 --rail-w。
-   PC 以外的桌面寬（iPad，user 2026-11-23）：右圖同手機收成那顆鈕，內文那 6 欄置中（col 4–9；HTML 的 md:col-start-4，PC 再 pc:col-start-2）。
+   iPad（user 2026-12-02）＝同 PC：內文 col 2–7、右圖在 col 8–12（HTML 的 desk:；右圖比 PC 小、下面 --figure-cols）；橫向手機（md 但不是 desk）＝內文那 6 欄置中（col 4–9，md:col-start-4）、右圖收成那顆鈕。
    段落導覽行為 js/modules/ui/section-nav.js */
 
 @layer components {
@@ -20,7 +20,15 @@
   /* 第一段：沒導言（沒填被收掉）＝貼起始線、有導言＝隔 3xl。看「第一個 section」不看緊鄰的元素：中間夾著藏起來的「即將推出」（p.coming-soon，
      合作企業、作品、動態、規章）也一樣（user 2026-11-27：規章頁「會有一個mt」——原本寫 h1 + .page-section，隔著 p.coming-soon 就對不上、吃到 2xl） */
   .page-body > .page-section:first-of-type { margin-top: 0; }
-  .page-body > .page-lead:not(:empty) ~ .page-section:first-of-type { margin-top: var(--spacing-3xl); }   /* :not(:empty)：後台的導言還沒回來（或沒填、main.js settle 收掉之前）＝不先推 3xl（2026-11-27 網站地圖加 Hero 時改） */
+  .page-body > :is(.page-lead:not(:empty), .page-hero-img) ~ .page-section:first-of-type { margin-top: var(--spacing-3xl); }   /* :not(:empty)：後台的導言還沒回來（或沒填、main.js settle 收掉之前）＝不先推 3xl（2026-11-27 網站地圖加 Hero 時改） */
+  /* Hero 的圖（合作企業、課程；user 2026-12-02，cms-pages.js textPage；關於同一天拿掉）：在導言上面＝貼起始線、導言在它下面隔 md（同一天：「圖在文字之上」；先做的是導言下面）。
+     寬＝內文欄、高＝關於的輪播（桌面 16rem、手機 8rem，下面 .slideshow）、cover 裁切（同一天：「高度的話，就比照about的那個marquee圖片的高度，可以適當的裁切」；
+     稍早是照原比例、最高 16rem、置中）。現在放的是作品頁的圖拼成的 2.8:1（欄寬換算下來是 2.2～3.5:1，兩頭各裁不到兩成） */
+  .page-hero-img { width: 100%; height: 16rem; object-fit: cover; }
+  @media screen(phone) { .page-hero-img { height: 8rem; } }
+  .page-hero-img + .page-lead:not(:empty) { margin-top: var(--spacing-md); }
+  /* 導言＝後台的多行純文字：換行照留、空一行＝分段（user 2026-12-02：「我想要換行，前臺沒有渲染」；同說明、回答那些多行純文字，不開 rich text） */
+  .page-lead { white-space: pre-line; }
   /* Subsection title 跟下面內文隔 sm，掛在標題上（user 2026-11-24：「subsection 下面的 mb 改成 sm 大小」＝同條列筆與筆之間的 gap；
      11-21 定的是 xs，原本貼著）。
      看起來的距離還含行距：試過用 text-box 把標題的行距切掉，user 2026-11-21 拿回——要調就直接調 spacing 的值 */
@@ -52,14 +60,15 @@
 
   /* 段落導覽：sticky 在 col 1、從內容的起始線（--top-h＝#page-content padding-top）往下排（user 2026-11-18；在 #page-content 裡 → 選單開時跟內容一起右推）。
      字級同底列 → 矩形跟 menu 鈕同一套 em；寬＝矩形寬 → 矩形左緣對齊 menu 鈕。
-     最上面那一格（.section-nav-top）＝導言（頁頂那段文字；user 2026-11-25：「每一頁的標題都拿掉，第一個方塊定位的是段落文字即可」——
-     原本＝頁標題、中心對在 h1 第一行的中線）：有導言的頁才有，跟段落的矩形同一種、上緣對在起始線（＝導言第一行的頂），點了回頁頂；
-     段落的矩形從它下面排，跟它隔 sm（同矩形之間的間距）。沒導言的頁第一格就是第一段。
+     第一格＝第一段（user 2026-12-02：「我想要第一個是對齊第一個section的title，不是頂部」＝點了捲到第一段、不回頁頂；「但這個nav的位置還是需要對齊到頂部」＝導覽照舊從起始線排）。
+     沒有回頁頂的那一格了（同一天：「新的版本就不能通過點擊左邊的nav回到頂部了」；11-25～12-01 有導言的頁最上面多一格 .section-nav-top＝導言、點了回頁頂）。
      一格的框＝矩形本身的高、格與格之間＝nav 的 gap sm（user 2026-11-25：「這個anchor 之間的gap改成xs好了，然後我發現它是有自己的box，我想要以這個高度爲主」→ 同一天改 sm：「nav 之間的gap是sm」；
      原本按鈕上下各留 0.25em 內距、矩形之間看起來 0.5em）。
      只有矩形、沒有上下 chevron（user 2026-11-18）：全部排得進（起始線～底列上緣那一帶）＝不動；
-     排不進＝整串往上移到目前那格剛好看得到，超出那一帶的切掉（也點不到）。
-     目前由上往下第幾格 --i 由 section-nav.js 給，其餘這裡算（視窗高怎麼變都不用 JS 重量） */
+     排不進＝整串往上移到目前那格看得到，超出那一帶的點不到；還有格子沒露出來的那一頭淡出、不是一刀切
+     （user 2026-12-02 橫向手機：「nav…如果過長的話，就要加上底部的fade才對」——畫面矮＝底下那幾格直接切在 menu 鈕上面、跟它連成一串。
+     上面也是：整串上移之後頂端被切掉的那一頭，同選單的捲動框「有東西捲過去的那一邊才淡出」；排得進＝兩頭都不淡）。
+     格數 --n、目前由上往下第幾格 --i 由 section-nav.js 給，其餘這裡算（視窗高怎麼變都不用 JS 重量） */
   /* 選單開著收起來（user 2026-11-21）：網站 fade，淡完才 hidden；收選單＝淡回來 */
   .section-nav { transition: var(--transition-fade), visibility 0s; }
   html.menu-open .section-nav { opacity: 0; visibility: hidden; filter: blur(var(--blur)); transition: var(--transition-fade), visibility 0s var(--dur-fade); }
@@ -77,24 +86,41 @@
     flex-direction: column;
     align-items: center;
     justify-content: flex-start;   /* 高 0 → 整串往下溢出 */
-    /* 可排的高＝錨點到底列上緣；目前那格的底超出去多少就整串上移多少（排得進＝0） */
-    --nav-shift: min(0px, 100dvh - var(--bar-h) - var(--nav-y) - (var(--i, 0) + 1) * var(--dot-h) - var(--i, 0) * var(--spacing-sm));
-    /* 切在錨點～底列上緣；左右放寬＝不切到觸控的可點範圍。dvh 才對得上 sticky */
-    clip-path: inset(0 -9em calc(var(--nav-y) + var(--bar-h) - 100dvh) -9em);
+    /* --nav-h＝可排的高＝錨點到底列上緣（dvh 才對得上 sticky）；--nav-over＝整串比它長多少（排得進＝0）；--f＝淡出那一段多長（同選單的捲動框）。
+       目前那格的底超出去多少就整串上移多少（排得進＝0）；排不進＝多讓底下淡出的那一段，目前那格不落在裡面 */
+    --f: var(--spacing-lg);
+    --nav-h: calc(100dvh - var(--bar-h) - var(--nav-y));
+    --nav-over: max(0px, var(--n, 0) * var(--dot-h) + (var(--n, 0) - 1) * var(--spacing-sm) - var(--nav-h));
+    --nav-shift: min(0px, var(--nav-h) - min(var(--f), var(--nav-over)) - (var(--i, 0) + 1) * var(--dot-h) - var(--i, 0) * var(--spacing-sm));
+    /* 切在錨點～底列上緣（切掉的點不到）；左右放寬＝不切到觸控的可點範圍 */
+    clip-path: inset(0 -9em calc(-1 * var(--nav-h)) -9em);
   }
   .section-nav button { flex: none; color: inherit; }
   /* 矩形畫在 ::before，按鈕本身留內距＝好點。位移掛在按鈕上（不是 nav）→ 上面那個切的範圍留在原地 */
   /* 沒輪到的格子＝淡、不模糊（user 2026-11-21：預設不需要模糊；先試過淡＋失焦），hover／目前那格＝全黑；深淺的過場走網站 fade */
-  .section-nav-dot, .section-nav-top {
+  /* 沒輪到的格子＝線框（user 2026-12-02：「沒有active的改成綫框版本，就跟圈是一樣的」＝同摺疊的空心點：線＝icon 的線、box-shadow 不用 border，理由見那條）；
+     目前那格、hover＝實心，填滿用網站 fade 的時長（同摺疊打開）。原本沒輪到的＝實心淡 0.45 */
+  .section-nav-dot {
     padding: 0 0.6em;
-    opacity: 0.45;   /* 對底色 3.4:1＝過 WCAG 1.4.11 的 3:1（2026-11-27 無障礙稽核；原本 0.3＝2.2:1） */
     transform: translateY(var(--nav-shift));
-    transition: transform var(--dur-fast) var(--ease-standard), var(--transition-fade);
+    transition: transform var(--dur-fast) var(--ease-standard);
   }
-  :is(.section-nav-dot, .section-nav-top)::before { content: ''; display: block; width: 0.45em; height: 1.6em; background: currentColor; }
-  :is(.section-nav-dot, .section-nav-top)[aria-current] { opacity: 1; }
+  .section-nav-dot::before {
+    content: ''; display: block; width: 0.45em; height: 1.6em;
+    box-shadow: inset 0 0 0 calc(var(--block-h) * 3 / 70) currentColor;
+    transition: background-color var(--dur-fade) var(--ease-standard);
+    /* 兩頭的淡出＝那一帶（錨點～底列上緣）的一條直漸層，照每一格自己在帶裡的位置切一段當遮罩：上面淡 min(--f, 上移了多少)、
+       底下淡 min(--f, 底下還有多少沒露出來)；--y＝這一格的頂離錨點多遠（--k＝第幾格，section-nav.js 給）。
+       遮罩掛在每一格、不掛在導覽上：導覽高 0，遮罩照它的框切＝什麼都不剩（mask-clip: no-clip 在 Chromium 沒用，2026-12-02 Edge 試過） */
+    --y: calc(var(--k, 0) * (var(--dot-h) + var(--spacing-sm)) + var(--nav-shift));
+    --fade: linear-gradient(transparent calc(0px - var(--y)), #000 calc(min(var(--f), -1 * var(--nav-shift)) - var(--y)),
+      #000 calc(var(--nav-h) - min(var(--f), max(0px, var(--nav-over) + var(--nav-shift))) - var(--y)), transparent calc(var(--nav-h) - var(--y)));
+    -webkit-mask: var(--fade);
+            mask: var(--fade);
+  }
+  .section-nav-dot[aria-current]::before { background: currentColor; }
   @media (hover: hover) {
-    :is(.section-nav-dot, .section-nav-top):hover { opacity: 1; }   /* hover＝全黑（user 2026-11-18） */
+    .section-nav-dot:hover::before { background: currentColor; }   /* hover＝實心（user 2026-11-18 是全黑） */
   }
 
   /* 返回鈕（點進去的詳細頁，user 2026-11-10 草圖）：col 1 左上角、上緣＝內容第一行，sticky 停在那條線（手機也是，在左緣那一條裡）。
@@ -115,7 +141,7 @@
   .back-btn .icon { display: block; font-size: var(--block-h); }   /* 同 menu 鈕骨牌的高（user 2026-11-24，icon.css） */
   /* 觸控：導覽鈕、返回鈕的可點範圍往左右撐（都在 --rail-w 那一條裡，不壓內文）；矩形／icon 位置不動 */
   @media (pointer: coarse) {
-    .section-nav-dot, .section-nav-top { padding-inline: 1em; }
+    .section-nav-dot { padding-inline: 1em; }
     .back-btn { --pad: 1em; }
   }
 
@@ -180,7 +206,7 @@
   .page-body .item-row:has(> .item-thumb) { display: grid; grid-template-columns: var(--item-thumb-w) minmax(0, 1fr); gap: var(--spacing-gutter); align-items: center; padding-right: 0; }
   .item-row:has(> .item-thumb) > :last-child { padding-right: var(--dot-pad); }
   /* 手機：圖在上、靠左，文字在圖下面（user 2026-11-24；先做過圖置中） */
-  @media (max-width: 767px) {
+  @media screen(upright) {
     .page-body .item-row:has(> .item-thumb) { grid-template-columns: minmax(0, 1fr); }
     .page-body .item-row > .item-thumb { width: var(--item-thumb-w); }
     .page-body .item-row > .item-thumb img { object-position: left bottom; }   /* 圖在上：貼框底＝緊接著下面的字 */
@@ -210,7 +236,7 @@
      動的是 ::before 的 transform（2026-11-28 改寫；原本動框自己的 mask-position＝每一幀主執行緒整塊重繪，沒照片的人越多越重）：
      ::before 比框往左多一段圖樣寬、畫好不動的直條，整片往右移一段圖樣寬再從頭＝接得起來；transform 交給合成器、不用每幀重畫。框切掉超出的部分 */
   :is(.item-thumb, .profile-photo):not(:has(img)) { position: relative; overflow: hidden; background: none; }
-  :is(.item-thumb, .profile-photo):not(:has(img))::before {
+  :is(.item-thumb, .profile-photo):not(:has(img))::before, .bar-rect::before {
     --ph-w: calc(var(--font-size-md) * 0.45);
     --ph-tile: calc(var(--ph-w) * 17);
     /* 直條之間的空隙放大 1.5 倍（user 2026-11-27：「placeholder的間隔也可以再大一點」；直條寬不變，一輪 13 → 17 個 --ph-w、動畫時間照比例拉長＝速度不變） */
@@ -230,6 +256,19 @@
   .item-list > li:nth-child(3n + 2) .item-thumb:not(:has(img))::before { animation-delay: -2s; }
   .item-list > li:nth-child(3n) .item-thumb:not(:has(img))::before { animation-delay: -4s; }
   @keyframes ph-marquee { to { transform: translateX(var(--ph-tile)); } }
+  /* 底列的骨牌鈕（menu、右下角右圖；user 2026-12-02，chrome.css .bar-rect）也是這排直條：直條寬＝logo 的直條（user 同一天：「stroke的粗細太小了，應該比照logo的粗度」）
+     ＝20/70 骨牌高（--h；格寬＝高 × 45/70）。空隙＝佔位那段的一半（同一天：「這個stroke marquee之間的gap應該要再更密集一點」）＝最寬的 2.1 根比格子（2.25 根）窄、
+     框裡一直至少有一根；一段 17 → 11 根寬、時間照比例縮＝速度不變。hover 抓中間那根拉寬（chrome.js syncGrab，PH 照這段圖樣算直條在哪）＝先停住 */
+  .bar-rect::before {
+    --ph-w: calc(var(--h) * 20 / 70);
+    --ph-tile: calc(var(--ph-w) * 11);
+    --ph-mask: linear-gradient(90deg, #000 0 var(--ph-w), #0000 var(--ph-w) calc(var(--ph-w) * 2.2), #000 calc(var(--ph-w) * 2.2) calc(var(--ph-w) * 3.2),
+      #0000 calc(var(--ph-w) * 3.2) calc(var(--ph-w) * 3.8), #000 calc(var(--ph-w) * 3.8) calc(var(--ph-w) * 4.8), #0000 calc(var(--ph-w) * 4.8) calc(var(--ph-w) * 6.9),
+      #000 calc(var(--ph-w) * 6.9) calc(var(--ph-w) * 7.9), #0000 calc(var(--ph-w) * 7.9) calc(var(--ph-w) * 8.5), #000 calc(var(--ph-w) * 8.5) calc(var(--ph-w) * 9.5), #0000 calc(var(--ph-w) * 9.5))
+      0 0 / var(--ph-tile) 100% repeat-x;
+    animation-duration: 5.05s;
+  }
+  .bar-rect.is-grab::before { animation-play-state: paused; }
   /* 有圖＝照原比例（user 2026-11-24：「應該是這個圖的原始 ratio，然後寬的圖片跟窄的圖片各自有自己的 max width/max height」；原本裁成方形）：
      框＝--item-thumb-w 見方（1.5 欄），圖 contain 在框裡＝寬的圖撐到框寬、窄（直）的撐到框高；在框的正中
      （手機圖在上＝貼底，緊接著下面的字）。框的大小不跟著圖：圖載入時框變大小、又剛好在 View Transition 裡（離開作品頁淡回淺色），
@@ -252,8 +291,8 @@
      2026-11-25（user：「hover效果從stroke改成出現點，menu的也是。如果是accordion的話，預設會出現空心點，如果點下去則是實心點。空心的粗細比照繪製icon的，
      尺寸是骨牌裏面的那個圓的大小」「hover時的那個動態要留下」）：最後出來的那根直條換成圓點，帶的動態照舊；大小＝骨牌的圓孔（--dot-size）。
      帶與圓點都是 JS 動畫時插進列裡的 span（不放進 h3／p／問題的字裡：lang.js 換語言會洗掉）、量好位置。z 1＝蓋過字。
-     看得到的那段用 clip-path 切（item-marquee.js），不縮放；平常 inset(0)＝整個（換語言那段才補間得過去，none 跟 inset 不能補間；chrome.css strokes-out） */
-  .item-cover { position: absolute; z-index: 1; background: currentColor; pointer-events: none; clip-path: inset(0px); }
+     帶看得到的那段用 clip-path 切（item-marquee.js），不縮放 */
+  .item-cover { position: absolute; z-index: 1; background: currentColor; pointer-events: none; }
   .item-dot { border-radius: 50%; }
   /* 開內頁的清單列（師資 → 詳細頁；item-marquee.js PAGE_LINK）：收完的是 ai 的 next（chevron）、不是圓點（user 2026-11-25：「如果是開啓裏面的頁面的話，
      在hover的時候，圓點會改成右邊的chevron」）。高＝全站 icon＝骨牌的高、寬照比例（JS 量好給）；右邊讓的位置＝它的寬＋一個 gutter（同 --dot-pad 的算法） */
@@ -298,16 +337,18 @@
   }
   .page-body details[open]:not(.is-closing) > summary::after { background: currentColor; }
   /* 手機（<768）：chevron／share／摺疊的圓點貼在整列的右上角＝icon 的頂對齊列的頂（圖在上的列＝圖的頂）；iPad、PC 照舊上下正中
-     （user 2026-11-25：「在手機上，這個chevron跟圓圈的icon改成在這個box的右上角好了，不是center這個box」）。選擇器照抄上面三條＝權重一樣、寫在後面蓋掉 */
-  @media (max-width: 767px) {
+     （user 2026-11-25：「在手機上，這個chevron跟圓圈的icon改成在這個box的右上角好了，不是center這個box」）。選擇器照抄上面三條＝權重一樣、寫在後面蓋掉。
+     只有直式手機（upright）；橫向手機照桌面上下正中（user 2026-12-02：先說「比照手機的應該是要對齊頂部」，看了之後「chevron跟圓點改成中間好了」） */
+  @media screen(upright) {
     .page-body a.item-row[href][target="_blank"]::after, .page-body a.item-row[href]:not([target="_blank"])::after, .page-body summary::after { top: 0; transform: none; }
   }
   /* 手機、字在最上面的列（沒有縮圖的列）：標題第一行去掉上半個行距（user 2026-11-27：「去掉第一行的上半line height，讓圓圈自然對齊box好了」）
      ＝列的頂就是標題第一行字的頂（字框 1em 的頂）：icon 照上面那條 top 0 就對齊字頂。PC 不去（同一天：「pc可以去掉這個邏輯，因爲pc的圓圈是center的」——
      圓圈對在列高的正中、上下行距要對稱；中間一版 PC 也去，圓圈比字低約 2px）。11-25 的做法是列不動、icon 往下挪 (行高 − 1) × 字級 ÷ 2
-     （「這個圓點的位置，應該是抓文字的頂部邊緣」）。列（或後台渲染時包字的 div）是 flex column＝負的 margin 不會跟外面合併、只把標題往上拉；圖在上的列（動態、師資）照舊對齊圖的頂 */
-  @media (max-width: 767px) {
-    .page-body .item-list .item-row:not(:has(> .item-thumb)) h3:first-child { margin-top: calc((1 - var(--line-height-md)) * var(--font-size-md) / 2); }
+     （「這個圓點的位置，應該是抓文字的頂部邊緣」）。列（或後台渲染時包字的 div）是 flex column＝負的 margin 不會跟外面合併、只把標題往上拉；圖在上的列（動態、師資）照舊對齊圖的頂。橫向手機的 icon 在正中＝同 PC 不去 */
+  @media screen(upright) {
+    /* first-of-type 不用 first-child：hover 時帶與圓點（span）插在列的最前面，first-child 就不成立＝標題往下跳、帶拿掉又跳回來（2026-12-02 量到 3.2px） */
+    .page-body .item-list .item-row:not(:has(> .item-thumb)) h3:first-of-type { margin-top: calc((1 - var(--line-height-md)) * var(--font-size-md) / 2); }
     /* 英文：字的頂＝大寫的頂，比字框（＝中文字的頂）低一點 → 右上角那顆（圓點、chevron、share）往下同樣多（user 2026-11-27：「英文的圓點在手機上也要修位置」；
        Edge 3 倍截圖量：原本圓點比 I 的頂高 1.3px、中文版只差 0.3px） */
     html[lang="en"] .page-body :is(a.item-row[href], summary):not(:has(> .item-thumb))::after { top: calc(var(--font-size-md) * 0.0625); }
@@ -350,8 +391,9 @@
      跟名字隔一個 bar gap（手機 sm、桌面 md＝1.5rem；user：「icon 跟文字的距離是那個 bar gap，1.5rem」）、對在名字的正中；名字太長＝在 icon 右邊折行。
      大小同其他 icon＝menu 鈕那顆骨牌的高。連結自己不讓 --row-pad（展開內容已經有 pr）。hover＝帶收完、最右邊一顆圓點，對齊上面摺疊那顆（item-marquee.js FILE／EDGE；user 同一天：「hover這兩個也要有」，稍早是「hover 它們的時候，就不需要加點了」）。
      畫在連結的 ::before：連結的字 lang.js 換語言是直接換 textContent、裡面放不了元素。--icon＝後台「網頁 icon」換得到（site-assets.js 掃最外層的規則） */
-  .fold-body .link-list .nav-link { display: flex; align-items: center; gap: var(--spacing-sm); padding-right: 0; }
-  @media (min-width: 768px) { .fold-body .link-list .nav-link { gap: var(--spacing-md); } }
+  /* 名字＝Medium（user 2026-12-02：「link及附件的文字都用比較粗的那個」；11-25 起 Regular）。hover 的圓點接在名字的字尾後面（同一天，item-marquee.js EDGE；下面寫的「最右邊、對齊上面摺疊那顆」是改之前） */
+  .fold-body .link-list .nav-link { display: flex; align-items: center; gap: var(--spacing-sm); padding-right: 0; @apply font-medium; }
+  @media screen(desk) { .fold-body .link-list .nav-link { gap: var(--spacing-md); } }
   .fold-body .link-list .nav-link::before {
     --icon: url('../website-icons/doc.svg');
     content: '';
@@ -377,7 +419,7 @@
      捲動時馬上開、馬上收、不補間（user 2026-11-24：「blur 的添加可以再及時一點…感覺有點 clip 的添加，能不能直接 blur 的添加」）＝開關是變數、不是 opacity；
      選單、放大 dialog 開關時模糊那層照舊跟著內容一起淡（下面那條） */
   .page-body { --album-h: 6rem; }   /* 原本 8rem／12rem，user 2026-11-19 嫌大縮成 6rem／9rem。寫在內文欄＝手機上關於的輪播也用這個高（下面 .slideshow；user 2026-11-27） */
-  @media (min-width: 768px) { .page-body { --album-h: 9rem; } }
+  @media screen(desk) { .page-body { --album-h: 9rem; } }
   .album.is-ready { position: relative; --edge-start: 0; --edge-end: 0; }
   .album.more-start { --edge-start: 1; }   /* 還捲得過去的那一邊才淡＋糊 */
   .album.more-end { --edge-end: 1; }
@@ -389,7 +431,7 @@
      縮圖框沒有圖（直條跑馬燈的佔位）也算（user 2026-11-27：「pt那邊要加上line height，視覺上才會跟title跟副標那邊對齊」——原本只認有 img 的框，
      佔位框的列少了這半個行距）。手機圖在上、字在下＝摘要的底是字，不用補 */
   .fold-body > .album.is-ready + * { margin-top: var(--lead); }
-  @media (min-width: 768px) { details:has(> summary > .item-thumb) > .fold-body { padding-top: calc(var(--spacing-sm) + var(--lead)); } }
+  @media screen(md) { details:has(> summary > .item-thumb) > .fold-body { padding-top: calc(var(--spacing-sm) + var(--lead)); } }
   /* 內容整片模糊＋疊白的時候（選單、放大 dialog 開著；條件同 chrome.css）：相簿、輪播（關於、作品放映）兩側的模糊那層淡掉——
      它是 backdrop-filter，包在有 filter／opacity 的內容裡，有的瀏覽器會畫成沒疊到白（user 2026-11-24：「點擊 gallery 的時候，這個 blur 會去掉白色的 overlay」）；
      整片都糊了也用不著 */
@@ -427,9 +469,15 @@
      右圖反向位移 −shift/2（抵銷一半的右推）＝中心跟著新空間重新置中，同時寬少掉 --shift（方形，高跟著縮）＝兩邊留白跟原本一樣寬
      （user 2026-11-19；原本是右緣不動）；位移與寬的過場跟右推同一組時長與曲線 → 全程都在當下那段空間的正中。
      窄桌面剩不到多少寬（甚至算出負的＝0）：overflow hidden 讓它保持方形縮到看不見，裡面的字不會撐高或跑出來 */
+  /* iPad（≥768、沒有 hover）也出右圖（user 2026-12-02：「ipad上的調整，幫我將ASCII圖片拿回來，不需要右下角的btn。内容一樣是col-6，但將ASCII的大小改小一點」；
+     11-23～12-02 是收成右下角那顆鈕）：內文、右圖那格同 PC（col 2–7、col 8–12：HTML desk:col-start-2、desk:col-start-8 desk:col-span-5；同一天：「這個内容區應該跟pc一樣，在左邊才對，不是center」，先做的是內文置中、右圖在 col 10–12）、圖 3 欄寬；PC 4 欄寬 */
+  .page-figure > * { --figure-cols: 3; }
+  @media (min-width: 768px) and (hover: hover) { .page-figure > * { --figure-cols: 4; } }   /* ＝tailwind.config.js 的 pc: */
   .page-figure > * {
-    --figure-w: calc((100vw - 2 * var(--container-padding) - 11 * var(--spacing-gutter)) / 12 * 4 + 3 * var(--spacing-gutter));   /* 4 欄寬 */
-    width: calc(var(--figure-w) - var(--shift, 0px));
+    --figure-w: calc((100vw - 2 * var(--container-padding) - 11 * var(--spacing-gutter)) / 12 * var(--figure-cols) + (var(--figure-cols) - 1) * var(--spacing-gutter));
+    /* 最小＝原本的六成（user 2026-12-02：「右邊的3d圖片，有沒有辦法在menu打開的時候，有個最小的值，不要縮小到那麽小」；原本 iPad 縮到 0～19px）：
+       iPad 直 94／橫 148、PC 222，都還在剩下那段空間裡（不壓到內容） */
+    width: max(var(--figure-w) * 0.6, var(--figure-w) - var(--shift, 0px));
     margin-inline: auto;
     transform: translateY(-50%) translateX(calc(-0.5 * var(--shift, 0px)));
     overflow: hidden;
@@ -472,9 +520,10 @@
     margin-block: var(--spacing-md);
     column-gap: var(--spacing-gutter);   /* 張與張之間（slideshow.js 讀；框本身不是 flex／grid，這個值只給 JS 用） */
   }
-  /* 手機、兩張以上＝同相簿那排一樣高（--album-h 6rem；user 2026-11-27：「about輪播的圖片應該要再小一點，跟accordion的gallery一樣大」，
-     接著「這個比例不要調整到pc的，pc還是要原本的scale」＝桌面照舊 16rem）。只有一張＝照舊同小節圖（上面那條：最高 16rem）。slideshow.js 讀 max-height 當框高 */
-  @media (max-width: 767px) { .slideshow:has(.slide ~ .slide) { height: var(--album-h); max-height: var(--album-h); } }
+  /* 手機、兩張以上＝8rem（user 2026-12-02：「手機上的marquee圖片高度可以再大一點」；11-27 起是同相簿那排的 --album-h 6rem——
+     「about輪播的圖片應該要再小一點，跟accordion的gallery一樣大」，接著「這個比例不要調整到pc的，pc還是要原本的scale」＝桌面照舊 16rem；相簿照舊 6rem）。
+     只有一張＝照舊同小節圖（上面那條：最高 16rem）。slideshow.js 讀 max-height 當框高 */
+  @media screen(phone) { .slideshow:has(.slide ~ .slide) { height: 8rem; max-height: 8rem; } }
   /* 照片＋兩側模糊那一層（slideshow.js 包）＝框本身、不伸出去；兩側的淡出＋模糊＝下面共用的那一套。只有一張＝兩側不淡（旁邊沒東西）。
      超出列的照片 overflow: clip 切掉：不用 hidden——hidden 的框程式還捲得動，點／聚焦到旁邊那張時瀏覽器會把整列捲歪（2026-11-23 煙霧測試踩過）。
      換掉的做法——2026-11-25 稍早：旁邊的圖橫向擠扁＋目前那張以外整段糊 2px、再之前框寬一成的平模糊；
@@ -509,7 +558,7 @@
     -webkit-mask: var(--edge-fade);
             mask: var(--edge-fade);
   }
-  @media (min-width: 768px) { .slide-strip, .album.is-ready, .works[data-mode="slideshow"] .works-items { --edge-k: 1; } }
+  @media screen(md) { .slide-strip, .album.is-ready, .works[data-mode="slideshow"] .works-items { --edge-k: 1; } }
   .slide-blur { position: absolute; inset: 0; pointer-events: none; }
   .slide-blur > i {
     --m: linear-gradient(to right,
@@ -543,7 +592,7 @@
      高用 svh＝手機網址列出來時也剛好一屏（同作品放映）；段落導覽、作品頁底列的排法鈕跟著收 */
   .coming-soon { display: none; }
   .page-body.is-coming-soon { display: flex; flex-direction: column; min-height: calc(100svh - var(--top-h) - var(--bar-h)); }
-  .page-body.is-coming-soon > :not(h1, .page-lead, .coming-soon) { display: none; }
+  .page-body.is-coming-soon > :not(h1, .page-lead, .page-hero-img, .coming-soon) { display: none; }
   .page-body.is-coming-soon > .coming-soon { @apply text-md; display: grid; place-items: center; flex: 1; order: 1; margin: 0; }   /* order：HTML 裡放在 h1 後面，排到 Hero 下面 */
   html[lang="zh-Hant"] .page-body.is-coming-soon > .coming-soon { margin-right: -0.205em; }   /* 中文最後一字右邊燒的字距扣掉才是字本身置中（同 404） */
   .section-nav:has(~ .page-body.is-coming-soon), body:has(.page-body.is-coming-soon) .bar-works { display: none; }

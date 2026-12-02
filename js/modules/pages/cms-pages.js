@@ -178,8 +178,8 @@ function refresh() {
 function setLead(p) {
   const el = /** @type {HTMLElement | null} */ (document.querySelector('#page-content .page-lead'));
   if (!el || !(p?.lead_zh || p?.lead_en)) return;
-  el.dataset.zh = p.lead_zh || p.lead_en;
-  el.dataset.en = p.lead_en || p.lead_zh;
+  el.dataset.zh = (p.lead_zh || p.lead_en).trim();   // 換行照顯示（page.css pre-line）＝頭尾多打的空行先去掉
+  el.dataset.en = (p.lead_en || p.lead_zh).trim();
 }
 
 // ── 動態（activities；user 2026-11-24 跟 news 拆開）。首頁那串與底列跑馬燈是 news（下面；入學 2026-11-27 併進去） ──
@@ -250,7 +250,7 @@ async function newsList() {
 // 日期新到舊（user 2026-11-27：「排列順序是倒敘排列，最新會在最上面」；原本照拖曳順序）：同一天＝後建的在上面。兩支同一個排法＝底列第 i 則＝清單第 i 則（chrome.js openNewsAt） ──
 const NEWEST = 'sort=-date,-id';
 /** 首頁那串的一則＝原本入學頁那一列（user 2026-11-27：「我想要將入學跟news頁面結合，入學頁面可以刪掉，然後news就是入學頁面…可以打開，是個accordion」）：
- *  外面＝縮圖（沒圖＝直條跑馬燈的佔位框，2026-11-27）＋標題＋日期；點開＝說明 → 相簿 → 連結 → 附件，都有才出；點開的東西都沒有＝不能點的一列（fold）。
+ *  外面＝縮圖（有才放）＋標題＋日期；點開＝說明 → 相簿 → 連結 → 附件，都有才出；點開的東西都沒有＝不能點的一列（fold）。
  *  原本整則是連結（入學頁的那一則／外部網址），後台那兩格同一天刪了 @param {any} n */
 const homeRow = (n) => {
   // 附件點了＝下載、不開新頁（user 2026-11-25：「點擊admission的檔案應該是下載，不是開新的page」）：檔在後台的網域＝跨網域，a 的 download 屬性瀏覽器不理，
@@ -261,8 +261,8 @@ const homeRow = (n) => {
   // 樣子＝附件那一套，只有 icon 換成 link（page.css .link-list.is-links）
   const urls = (Array.isArray(n.links) ? n.links : []).filter((/** @type {any} */ l) => /^https?:\/\//i.test(String(l?.url || '').trim()) && (l.title_zh || l.title_en));
   const links = urls.length ? `<ul class="link-list is-links">${urls.map((/** @type {any} */ l) => `<li>${bi('a', l.title_zh, l.title_en, ` class="nav-link" href="${esc(String(l.url).trim())}" target="_blank" rel="noopener"`)}</li>`).join('')}</ul>` : '';
-  // 沒圖＝放空的縮圖框＝直條跑馬燈的佔位（page.css；user 2026-11-27：「我發現news的圖片沒有」；原本 11-24 定的是沒圖不放框）
-  const t = [n.title_zh, n.title_en], head = `${thumb(n.image, t)}<div>${bi('h3', t[0], t[1])}${timeOf(n)}</div>`;
+  // 沒圖＝不放框（user 2026-12-02：「news就不需要有placeholder了」；11-27 起放過直條跑馬燈的佔位框，動態頁照舊放）
+  const t = [n.title_zh, n.title_en], head = `${assetUrl(n.image) ? thumb(n.image, t) : ''}<div>${bi('h3', t[0], t[1])}${timeOf(n)}</div>`;
   return fold(head, text(n.summary_zh, n.summary_en) + album(filesOf(n.album), t) + links + downloads);
 };
 async function homeNews() {
@@ -338,13 +338,20 @@ async function regulations() {
 const TEXT_SECTIONS = 'sections.sort,sections.title_zh,sections.title_en,sections.description_zh,sections.description_en,sections.timeline,sections.subsections.*,'
   + FILE('sections.subsections.images') + ',' + FILE('sections.images') + '&deep[sections][_sort]=sort';
 const WITH_SECTIONS = ['about', 'donate'];   // 有段落的頁（集合名＝slug）
+// Hero 多一張圖、排在導言上面（user 2026-12-02：「合作企業、課程、關於上面的hero幫我加上放圖片的slot」，同一天：「圖在文字之上」「about不需要這hero圖」）：
+// 只有這幾頁的 <slug>_page 有 image 這一格——點名不存在的欄位 Directus 整串回 403，所以別頁不點名
+const HERO_IMG = ['partners', 'curriculum'];
 /** @param {string} slug */
 async function textPage(slug) {
   // 兩個各抓各的：一個抓不到，另一個照換
-  const [hero, page] = await Promise.all([single(`${slug}_page`, 'lead_zh,lead_en'), WITH_SECTIONS.includes(slug) ? single(slug, TEXT_SECTIONS) : null]);
+  const [hero, page] = await Promise.all([single(`${slug}_page`, `lead_zh,lead_en${HERO_IMG.includes(slug) ? ',image.id,image.width,image.height' : ''}`),
+    WITH_SECTIONS.includes(slug) ? single(slug, TEXT_SECTIONS) : null]);
   const art = article();
   if (!(hero || page) || !art?.isConnected) return;
   setLead(hero);
+  art.querySelector(':scope > .page-hero-img')?.remove();
+  const h1 = /** @type {HTMLElement | null} */ (art.querySelector(':scope > h1'));   // alt＝頁名（同其他後台的圖：屬於誰就用誰的標題）
+  if (hero?.image?.id) art.querySelector(':scope > .page-lead')?.insertAdjacentHTML('beforebegin', `<img class="page-hero-img" ${imgAttrs(hero.image, [h1?.dataset.zh || h1?.textContent, h1?.dataset.en])}>`);
   const secs = sectionsOf(page);
   if (secs.length) replaceSections(art, secs.map(textSection).join(''));
   await refresh();

@@ -17,17 +17,19 @@ const [ROOT, OUT = 'objects'] = process.argv.slice(2);
 if (!ROOT) { console.log('用法：node scripts/build-objects.cjs <放原始模型的資料夾> [輸出資料夾]'); process.exit(1); }
 const TARGET = 6000;
 
-// [分類, 中文, 英文, Poly Haven 的 id, 左右轉幾度（可省）, 往前立起來幾度（可省）]
+// [分類, 中文, 英文, Poly Haven 的 id, 左右轉幾度（可省）, 往前立起來幾度（可省）, 只留這幾個節點（可省）]
+// 一個模型只留一個東西（user 2026-12-02：「將item的數量減少到一個，如果default是雙數的比如一雙鞋，就可以保留，但有些是一簇花，只需要一個即可」）：
+//   花＝6 株只留正中那株、高腳杯＝3 個留 1 個、雨靴＝乾淨、髒的各一雙留乾淨那雙、釘書機＝拿掉浮在上面的兩根釘書針；節點名照 glTF 的 node.name
 const LIST = [
-  ['植物', '蘋果', 'apple', 'food_apple_01'], ['植物', '盆栽', 'potted plant', 'potted_plant_02'], ['植物', '花', 'flower', 'anthurium_botany_01'],
-  ['廚房', '高腳杯', 'goblet', 'brass_goblets'], ['廚房', '平底鍋', 'pan', 'brass_pan_01'], ['廚房', '電熱水壺', 'kettle', 'vintage_electric_kettle'],
+  ['植物', '蘋果', 'apple', 'food_apple_01'], ['植物', '盆栽', 'potted plant', 'potted_plant_02'], ['植物', '花', 'flower', 'anthurium_botany_01', 0, 0, ['anthurium_botany_01_b']],
+  ['廚房', '高腳杯', 'goblet', 'brass_goblets', 0, 0, ['brass_goblet_01']], ['廚房', '平底鍋', 'pan', 'brass_pan_01'], ['廚房', '電熱水壺', 'kettle', 'vintage_electric_kettle'],
   ['工具', '澆水壺', 'watering can', 'watering_can_metal_01'], ['工具', '大聲公', 'megaphone', 'Megaphone_01'], ['工具', '鉗子', 'pliers', 'pliers'],
-  ['工具', '釘書機', 'stapler', 'vintage_stapler'], ['工具', '望遠鏡', 'binoculars', 'binoculars'], ['工具', '梯子', 'ladder', 'wooden_ladder'], ['工具', '顯微鏡', 'microscope', 'vintage_microscope'],
+  ['工具', '釘書機', 'stapler', 'vintage_stapler', 0, 0, ['vintage_stapler_top', 'vintage_stapler_base']], ['工具', '望遠鏡', 'binoculars', 'binoculars'], ['工具', '梯子', 'ladder', 'wooden_ladder'], ['工具', '顯微鏡', 'microscope', 'vintage_microscope'],
   ['家具', '搖椅', 'rocking chair', 'Rockingchair_01'], ['家具', '沙發', 'sofa', 'sofa_03'], ['家具', '椅子', 'chair', 'WoodenChair_01'], ['家具', '桌子', 'table', 'round_wooden_table_01'], ['家具', '床', 'bed', 'GothicBed_01'],
   ['燈', '提燈', 'lantern', 'Lantern_01'], ['燈', '吊燈', 'chandelier', 'Chandelier_01'],
   ['機器', '相機', 'camera', 'Camera_01'], ['機器', '筆電', 'laptop', 'classic_laptop'], ['機器', '吊扇', 'ceiling fan', 'ceiling_fan'],
   ['容器', '寶箱', 'treasure chest', 'treasure_chest'], ['容器', '紙箱', 'cardboard box', 'cardboard_box_01'], ['容器', '籃子', 'basket', 'wicker_basket_01'],
-  ['穿戴', '眼鏡', 'glasses', 'round_spectacles'], ['穿戴', '雨靴', 'boots', 'rubber_boots'], ['穿戴', '帽子', 'hat', 'fishermans_hat'], ['穿戴', '懷錶', 'pocket watch', 'vintage_pocket_watch'],
+  ['穿戴', '眼鏡', 'glasses', 'round_spectacles'], ['穿戴', '雨靴', 'boots', 'rubber_boots', 0, 0, ['rubber_boots_l', 'rubber_boots_r']], ['穿戴', '帽子', 'hat', 'fishermans_hat'], ['穿戴', '懷錶', 'pocket watch', 'vintage_pocket_watch'],
 ];
 
 const norm = (x, y, z) => { const l = Math.hypot(x, y, z) || 1; return [x / l, y / l, z / l]; };
@@ -45,8 +47,8 @@ async function fetchModel(id) {
   console.log('  下載', id);
   return dir;
 }
-// ── glTF（.gltf＋外部 .bin）：照場景的節點走一遍，頂點換到世界座標 ──
-function readGltf(file) {
+// ── glTF（.gltf＋外部 .bin）：照場景的節點走一遍，頂點換到世界座標；keep＝只收這幾個名字的網格節點（空＝全收） ──
+function readGltf(file, keep = []) {
   const json = JSON.parse(fs.readFileSync(file, 'utf8')), bufs = json.buffers.map(b => fs.readFileSync(path.join(path.dirname(file), decodeURIComponent(b.uri))));
   const SIZE = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 }, READ = { 5120: 'Int8', 5121: 'UInt8', 5122: 'Int16LE', 5123: 'UInt16LE', 5125: 'UInt32LE', 5126: 'FloatLE' }, BYTES = { 5120: 1, 5121: 1, 5122: 2, 5123: 2, 5125: 4, 5126: 4 };
   const acc = i => { const a = json.accessors[i], v = json.bufferViews[a.bufferView], bin = bufs[v.buffer], n = SIZE[a.type], w = BYTES[a.componentType], stride = v.byteStride || n * w, out = new Float64Array(a.count * n);
@@ -57,7 +59,7 @@ function readGltf(file) {
   const P = [], N = [], I = [];
   const walk = (i, parent) => {
     const nd = json.nodes[i], m = mul(parent, local(nd));
-    if (nd.mesh != null) for (const p of json.meshes[nd.mesh].primitives) {
+    if (nd.mesh != null && (!keep.length || keep.includes(nd.name || json.meshes[nd.mesh].name))) for (const p of json.meshes[nd.mesh].primitives) {
       if (p.mode != null && p.mode !== 4) continue;
       const pos = acc(p.attributes.POSITION), nor = p.attributes.NORMAL != null ? acc(p.attributes.NORMAL) : null, base = P.length / 3, cnt = pos.length / 3;
       for (let k = 0; k < cnt; k++) {
@@ -78,9 +80,10 @@ function readGltf(file) {
   await MS.ready;
   fs.mkdirSync(OUT, { recursive: true });
   const out = [];
-  for (const [cat, zh, en, id, turn = 0, tilt = 0] of LIST) {
+  for (const [cat, zh, en, id, turn = 0, tilt = 0, keep = []] of LIST) {
     const dir = await fetchModel(id), file = path.join(dir, fs.readdirSync(dir).find(f => f.endsWith('.gltf')));
-    let { P, N, I } = readGltf(file);
+    let { P, N, I } = readGltf(file, keep);
+    if (!I.length) { console.log('沒有留下任何節點（節點名打錯？）', en, keep); continue; }
     // 沒有法線的（法線是 0）用面的法線
     for (let t = 0; t < I.length; t += 3) {
       const [a, b, c] = [I[t], I[t + 1], I[t + 2]].map(k => k * 3);

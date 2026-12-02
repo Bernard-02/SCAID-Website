@@ -132,9 +132,9 @@ function band(r) {
 /** 圓點貼在列的最右緣的：清單列、首頁展開的動態——右邊都讓出了 --row-pad（page.css；首頁動態 home.css），圓點落在那一段裡
  * （user 2026-11-24 直條那時定的：「stroke 的位置是這個 box 的最右緣」）。其他（選單——「stroke 的位置是跟在文字後面」、內頁的連結清單——「網站地圖的 stroke 位置，比照 menu 的」、
  * 底列的動態、聯絡頁的連結）在字尾後面 */
-// 附件（摺疊展開裡的連結；首頁 news，2026-11-27 前是入學頁）：圓點也在最右邊、對齊上面摺疊那顆（details 的右緣；user 2026-11-25：「hover這兩個也要有」，同一天稍早是只做帶、不出點）
-const FILE = '.fold-body .link-list .nav-link';
-const EDGE = `a.item-row, ${LIST_DIV}, ${FILE}`;
+// 首頁 news 點開後的附件、連結（.fold-body .link-list）：圓點接在名字的字尾後面（user 2026-12-02：「hover附件的時候，點出現在title的最右邊。link也是這樣處理」；
+// 11-25 起在 details 的右緣、對齊上面摺疊那顆）
+const EDGE = `a.item-row, ${LIST_DIV}`;
 // 摺疊：圓點是 CSS 的（summary::after：平常空心、打開實心；user 2026-11-25）＝這裡只做帶、收完不留東西
 const FOLD = '.page-body summary';
 // 開內頁的清單列（師資 → 詳細頁）：收完的不是圓點、是 ai 的 next（chevron；user 2026-11-25：「如果是開啓裏面的頁面的話，在hover的時候，圓點會改成右邊的chevron」）。
@@ -158,7 +158,7 @@ const strokes = (row) => {
   if (!groups.length) return [];
   const d = cssPx('var(--dot-size)'), all = groups.flat(), gap = DOT_GAP * parseFloat(getComputedStyle(row).fontSize);
   const icon = iconOf(row), [w, h, cls] = icon ? [cssPx(`calc(var(--block-h) * ${icon[1]})`), cssPx('var(--block-h)'), `item-icon ${icon[0]}`] : [d, d, 'item-dot'];
-  const o = hostOf(row).getBoundingClientRect(), right = (row.matches(FILE) ? /** @type {Element} */ (row.closest('details')).getBoundingClientRect().right : o.right) - o.left;
+  const o = hostOf(row).getBoundingClientRect(), right = o.right - o.left;
   const rs = row.matches(EDGE)
     ? [{ x: right - w, y: (Math.min(...all.map(b => b.y)) + Math.max(...all.map(b => b.y + b.h))) / 2 - h / 2 }]
     // 底列的動態：字的上方、對在看得到那段字的正中、離字頂 DOT_GAP（user 2026-11-25：「hover news marquee的時候，點設定在上方」；原本在字尾後面）
@@ -203,19 +203,13 @@ function strike(row, easing, always = false) {
   /** 收完的那一顆（圓點、chevron、share 都一樣）：帶收完、馬上在自己那一格淡出來（不等，user 2026-11-25：「直接開始吧，不用delay」）（網站的 fade：淡＋糊、--dur-fade；user 2026-11-25：「hover時的點改成fade出來」、
    * 「如果一開始沒有icon在右邊的話，則做完遮罩之後，0.2s後fade出icon。適用於share、chevron」——chevron、share 同一天稍早是一 hover 就跟帶一起淡進來；
    * 圓點 11-24 起是 clip 從左到右切出來）。沒有 hover 的裝置右邊常駐 chevron／share（page.css）＝不走這裡。
-   * 照現在的字擺；游標已經走了＝不出；淡的途中走了＝淡完再淡掉（fadeOut） */
+   * 照現在的字擺；游標已經走了＝不出；淡進來的途中走了＝當場掉頭淡掉（fade 的 aim） */
   const appear = () => {
     if (!alive()) return;
     if (run.leave) { drop(row); return; }
     run.bands = strokes(row);
     hostOf(row).prepend(...run.bands);
-    const from = faded();
-    run.anims = run.bands.map(s => s.animate([from, SHOWN], { duration: DUR.fade * 1000, easing: soft, fill: 'forwards' }));
-    return Promise.all(run.anims.map(a => a.finished)).then(() => {
-      if (!alive()) return;
-      relay(row);   // 換成乾淨的圓點
-      if (run.leave) return fadeOut(row, run);
-    });
+    return fade(row, run, faded());
   };
   return Promise.all(run.anims.map(a => a.finished)).then(() => {
     if (!alive()) return;
@@ -234,22 +228,24 @@ function strike(row, easing, always = false) {
     return appear();
   }).catch(() => {});   // 換頁把帶拿掉、動畫被取消
 }
-/** 圓點／chevron 出場：淡出（網站的 fade；user 2026-11-25；11-24 起圓點是從左往右切掉）。出場都走這裡（離開 unstrike、淡進來的途中游標就走了 strike、flash 停完）；淡完拿掉。
- * 淡到一半游標回來＝aim：從現在的樣子、用剩下的時間淡回來、留著（同一個 Animation，finished 照常等得到），淡回來後換成乾淨的那一顆
+/** 圓點／chevron 出場：淡出（網站的 fade；user 2026-11-25；11-24 起圓點是從左往右切掉）。出場都走這裡（離開 unstrike、flash 停完）；淡完拿掉
  * @param {Element} row @param {Strike} run */
-function fadeOut(row, run) {
-  // 圓點、chevron 都淡出：淡進來的東西消失也用淡的（user 2026-11-25：「chevron 出現改 fade 好了」「hover時的點改成fade出來」；圓點原本切出去）
-  const dur = DUR.fade * 1000, gone = faded();
+const fadeOut = (row, run) => fade(row, run, SHOWN);
+/** 收完那一顆的淡進／淡出（圓點、chevron 都是；淡進來的東西消失也用淡的，user 2026-11-25：「chevron 出現改 fade 好了」「hover時的點改成fade出來」）：
+ * 終點看 run.leave（離開＝淡到沒有、在＝淡到滿）。途中游標進出＝aim：從現在的樣子掉頭（同一個 Animation，finished 照常等得到），時間照還要淡多少算。
+ * 淡進來的途中離開也是（user 2026-12-02「hover文字的時候，還是有機率會出現動畫跑完閃一下」：原本淡進來不能掉頭＝帶收完那 0.4 秒內離開，圓點照樣淡到全亮才淡掉）。
+ * 淡完＝拿掉，或留著（換成乾淨的那一顆）
+ * @param {Element} row @param {Strike} run @param {Keyframe} from */
+function fade(row, run, from) {
+  const dur = DUR.fade * 1000;
   /** @returns {Keyframe} */
-  const end = () => (run.leave ? gone : SHOWN);
-  /** 現在的樣子（淡到一半游標回來，從這裡接） @param {HTMLElement} s @returns {Keyframe} */
-  const now = (s) => ({ opacity: getComputedStyle(s).opacity });
+  const end = () => (run.leave ? faded() : SHOWN);
   run.settled = false;
-  run.anims = run.bands.map(s => s.animate([SHOWN, end()], { duration: dur, easing: soft, fill: 'forwards' }));
+  run.anims = run.bands.map(s => s.animate([from, end()], { duration: dur, easing: soft, fill: 'forwards' }));
   run.aim = () => run.anims.forEach((a, k) => {
-    const e = /** @type {KeyframeEffect} */ (a.effect), s = run.bands[k];
-    e.setKeyframes([now(s), end()]);
-    e.updateTiming({ duration: Math.max(1, dur - (Number(a.currentTime) || 0)) });
+    const e = /** @type {KeyframeEffect} */ (a.effect), op = +getComputedStyle(run.bands[k]).opacity;
+    e.setKeyframes([{ opacity: op }, end()]);
+    e.updateTiming({ duration: Math.max(1, dur * Math.abs((run.leave ? 0 : 1) - op)) });
     a.currentTime = 0;
   });
   return Promise.all(run.anims.map(a => a.finished)).then(() => {
@@ -269,7 +265,7 @@ function relay(row) {
   hostOf(row).prepend(...run.bands);
 }
 /** 離開那一列（又沒開著）：圓點淡出（fadeOut；user 2026-11-25；11-24 是切出去、更早直接拿掉）；
- * 還在跑＝照樣跑完、做完時不出／淡出（strike）；正在淡出又回來又走＝改淡到沒有（aim）。減少動態＝直接拿掉 @param {Element} row */
+ * 帶還在跑＝照樣跑完、做完時不出（strike）；正在淡進來／淡出＝改淡到沒有（aim）。減少動態＝直接拿掉 @param {Element} row */
 function unstrike(row) {
   const run = striking.get(row);
   if (!run) return;

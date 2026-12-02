@@ -112,7 +112,9 @@ const COURSE_TYPES = [{ text: '必修', value: 'required' }, { text: '選修', v
 // 導言（後台叫 Hero）每一頁自己一個單例 <頁>_page「○○Hero」、跟那一頁的其他內容收在同一個資料夾（user 2026-11-25：「後臺我想要每個頁面的hero文字都分開，不要混在一起」——
 // 師資、合作企業本來就是；關於、捐款原本導言跟段落寫在同一個單例裡，同一天拆出來：about_page／donate_page，原本那兩格 lead_* 搬過去後刪了）
 const lead = [multi('lead_zh', '導言（中，選填）'), multi('lead_en', '導言（英，選填）', { note: EN_NOTE })];
-const hero = (folder, label) => ({ meta: { icon: 'article', singleton: true, group: folder, translations: zh(`${label}Hero`), note: '頁標題下面那段導言' }, fields: lead });
+// img＝多一格圖片、排在導言上面（user 2026-12-02：合作企業、課程；關於同一天拿掉了；前台 cms-pages.js HERO_IMG）
+const hero = (folder, label, img = false) => ({ meta: { icon: 'article', singleton: true, group: folder, translations: zh(`${label}Hero`), note: '頁標題下面那段導言' },
+  fields: img ? [...lead, image('image', '圖片（導言上面，選填）')] : lead });
 // 段落＝子集合：單例上的那一格 sections（O2M），在同一個表單裡新增、可拖曳排序。原本規章、捐款的段落是重複列（JSON：標題＋一段 rich text），2026-11-24 都換成這個
 const sectionList = { field: 'sections', type: 'alias', meta: { special: ['o2m'], interface: 'list-o2m', width: 'full', translations: zh('段落'), options: { template: '{{title_zh}}', enableCreate: true, enableSelect: false } } };
 // 小節在段落裡的那一排、後台清單都顯示中英兩個標題（user 2026-11-27：「這個小節在外面list的呈現，應該要兩個語言都顯示，不是--」——原本 {{title_zh}} {{text_zh}}，只有英文標題的小節顯示成 --）
@@ -353,10 +355,10 @@ const SPEC = {
   },
   // 每一頁的 Hero（導言）：顯示名「○○Hero」是 user 在後台自己改的（原本叫師資頁、合作企業頁）
   faculty_page: hero('faculty_folder', '師資'),
-  partners_page: hero('partners_folder', '合作企業'),
+  partners_page: hero('partners_folder', '合作企業', true),
   about_page: hero('about_folder', '關於'),
   donate_page: hero('donate_folder', '捐款'),
-  curriculum_page: hero('curriculum_folder', '課程'),
+  curriculum_page: hero('curriculum_folder', '課程', true),
   activities_page: hero('activities_folder', '動態'),
   regulations_page: hero('regulations_folder', '規章與政策'),
   sitemap_page: hero(null, '網站地圖'),   // 網站地圖只有這一個（user 2026-11-27：「後臺幫我開一個sitemap的hero」）＝不另開資料夾，側欄排在規章與政策後面

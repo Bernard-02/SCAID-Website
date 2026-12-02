@@ -15,7 +15,9 @@
      捲軸是內容的、跟著一起淡（CLAUDE.md「消失也要 fade」那條；原本內容淡掉了它還亮著，換到短頁才一下子不見） */
   html.page-leaving :is(#page-content, #custom-scrollbar-thumb) { opacity: 0; filter: blur(var(--blur)); }
   /* 進場（user 2026-11-22）：logo 的進場動畫演完，其他東西才 fade in。各頁 <head> 的 inline script 在畫出來之前就掛上 html.is-intro（不閃），
-     logo.js 演完拿掉。data-logo-still＝煙霧測試不演 logo 的那個開關：連這段淡入也不要（斷言一載入就量得到終態） */
+     logo.js 演完拿掉。data-logo-still＝煙霧測試不演 logo 的那個開關：連這段淡入也不要（斷言一載入就量得到終態）。
+     背景 .bg 不藏：中空板一載入就在，只有筆刷等進場演完才開始畫（bg.js hold；user 2026-12-02：「原本設定的delay，應該是只有brush，中空板我想要一開始loading就存在」——
+     同一天稍早是整張畫布藏著、跟底列一起淡進來：「所有内容都load好之後，bg才會active（news、menu btn同時）」） */
   html.is-intro:not([data-logo-still]) :is(#page-content, .site-bar, #custom-scrollbar-thumb, .site-chrome > .object-canvas) { opacity: 0; filter: blur(var(--blur)); pointer-events: none; }
   /* 進場的第一幀（兩個骨牌貼在一起）＝淡入出來（user 2026-11-27：「首頁refresh的時候，我想要logo的動畫第一幀是fade 出來的」）：一載入就先藏著（不閃），
      logo.js 畫好第一幀才掛 html.logo-in、用網站的 fade（淡＋糊）淡進來，淡完才開始拉開。減少動態＝logo.js 直接拿掉 is-intro＝照常出現 */
@@ -41,6 +43,10 @@
   /* 整站不能左右捲。右推會把內容推出畫面右緣，桌面 Chrome 在選單關掉、內容回原位之後還留著那段可捲寬度
      （觸控板／shift＋滾輪捲得過去）→ 根元素直接擋掉橫向捲動。只擋 x：直向捲動與 sticky 照常（捲的還是 viewport） */
   html { overflow-x: hidden; }
+  /* 手機、iPad 的瀏覽器不理 html 那條：內容一右推超出畫面，它就把版面撐寬（Edge 模擬 iPad：1180 → 1408）＝畫面中央的 logo 跟著往右、
+     版面跟著變高、fixed 在底下的選單與底列掉出畫面（user 2026-12-02 iPad：「menu打開的時候，會往下變長」「logo也會跟著移動」）。
+     body 自己切掉（clip 不是捲動框＝sticky 照常跟著 viewport；fixed 的殼不受影響） */
+  body { overflow-x: clip; }
   /* 鍵盤 Tab 到的東西不停在 logo、底列底下（WCAG 2.4.11）：瀏覽器把它捲進來時，上面讓 logo 那一段、下面讓底列 */
   html { scroll-padding: var(--top-h) 0 var(--bar-h); }
   /* 圖片不能存（user 2026-11-25：「要禁止右鍵存取圖片的功能…logo跟ASCII圖片也是」）：手機長按不跳存圖的選單、桌面不能拖出去；右鍵在 chrome.js initChrome（PROTECT） */
@@ -157,7 +163,7 @@
     clip-path: inset(0 calc(var(--u) * 55));   /* 兩端各裁掉 55 個單位（骨牌 45＋到字之間那段空隙 20 的一半）＝圖裡自帶的骨牌不畫 */
     opacity: 0;
   }
-  @media (min-width: 768px) { .logo-text { --logo: url('../images/Logo Text.svg'); } }
+  @media screen(md) { .logo-text { --logo: url('../images/Logo Text.svg'); } }
   /* stroke 區的零件（2026-11-22 起 stroke 版不再是一張圖，是 logo.js 排的直條：長度要跟著右圖 object 的名字變）：
      直條（17 根輪著用）、帶（實心，連骨牌旁邊的間隙一起蓋：左、中、右三塊）、兩個骨牌（45×70，同 Logo Text.svg 兩端那兩顆）。位置都由 logo.js 給 */
   .logo-bars i, .logo-band i, .logo-block { position: absolute; left: calc(var(--u) * var(--x, 0)); top: calc(var(--u) * var(--y, 0)); background: currentColor; }
@@ -177,34 +183,36 @@
     -webkit-mask: var(--hole-mask) center / calc(var(--u) * 400) no-repeat;
             mask: var(--hole-mask) center / calc(var(--u) * 400) no-repeat;
   }
-  /* 右圖 object 的名字：一行、上下置中在 stroke 的高裡；字的大小照系名那張圖（英文大寫高 25、中文一個字約 30） */
+  /* 右圖 object 的名字：字的大小照系名那張圖＝英文 JetBrains Mono 33.28、中文 29.2（viewBox 單位；英數字體多了 size-adjust 107%＝英文除回去；
+     原本 34.2＝沒算 size-adjust，大了一成）。英文版＝一行、上下置中在 stroke 的高裡。
+     中文版＝英文在上、中文在下（.is-two；user 2026-12-02：「這個應該是上下排列，跟logo一樣…英中之間的gap」；同一天稍早是排一行）：
+     照 Logo Text.svg 量的＝英文那行（含 O 的上下溢出）高 25、英文底到中文頂 18.94、中文那行 26.93，合起來 70.87≈一個骨牌高 → 英文的頂對左骨牌的頂（同那張圖）。
+     下面兩個 margin 由行框推到筆畫（Edge 量，line-height 1：基準線在行框頂下 0.885em，英文筆畫頂在基準線上 0.762em、中文 0.847em）：
+     英文 −(0.885 − 0.762) × 31.1＝−3.83；中文行框頂＝25 + 18.94 − (0.885 − 0.847) × 29.2＝42.83，扣掉英文行框的底（−3.83 + 31.1）＝15.56。換字體要重量 */
   .logo-word {
     position: absolute;
     left: calc(var(--u) * var(--x, 0));
     top: calc(var(--u) * var(--logo-stroke-vb-h) / 2);
     transform: translateY(-50%);
-    font-size: calc(var(--u) * 34.2);
+    font-size: calc(var(--u) * 33.28 / 1.07);
     line-height: 1;
     white-space: nowrap;
     text-transform: uppercase;
     opacity: 0;
   }
-  .logo-word.is-zh { font-size: calc(var(--u) * 29.85); font-weight: var(--font-weight-medium); }
+  .logo-word .is-zh { font-size: calc(var(--u) * 29.2); }   /* Regular（user 2026-12-02：「這邊的logo，中文不需要是粗的」；原本 Medium） */
+  .logo-word.is-two { top: 0; transform: none; }
+  .logo-word.is-two > span { display: block; }
+  .logo-word.is-two > :first-child { margin-top: calc(var(--u) * -3.83); }
+  .logo-word.is-two > .is-zh { margin-top: calc(var(--u) * 15.56); }
   .logo-ruler { left: 0; visibility: hidden; pointer-events: none; }
-  /* 矩形中央的圓孔（直徑＝高的 20/70，同 logo 的骨牌）＝真的挖空、不是蓋一顆底色圓點（user 2026-11-27，同 logo）：--hole 0 → 1＝洞從實心淡到全空。
-     現／隱＝只淡、不糊（user 2026-11-25：「hover之後出現的item不需要加blur，fade就好了」）；menu 鈕在選單打開時常駐 */
-  /* 洞＝同 logo 骨牌那張 SVG（--hole-mask，見上）；淡＝下面再墊一層全面的 (1 − --hole)，兩層疊起來：洞外 1、洞裡 1 − --hole */
-  .bar-rect {
-    -webkit-mask: var(--hole-mask) center / calc(var(--h) * 400 / 70) no-repeat, linear-gradient(rgb(0 0 0 / calc(1 - var(--hole))), rgb(0 0 0 / calc(1 - var(--hole))));
-            mask: var(--hole-mask) center / calc(var(--h) * 400 / 70) no-repeat, linear-gradient(rgb(0 0 0 / calc(1 - var(--hole))), rgb(0 0 0 / calc(1 - var(--hole))));
-    transition: --hole var(--dur-fade) var(--ease-standard);
-  }
-  html.menu-open .menu-btn .bar-rect,
-  html:not(.input-touch) .bar-btn:focus-visible .bar-rect { --hole: 1; }
-  /* hover 也挖（user 2026-11-18）；觸控不算，理由同名字（點完 :hover 會黏著） */
-  @media (hover: hover) {
-    .bar-btn:hover .bar-rect { --hole: 1; }
-  }
+  /* 底列的骨牌鈕（menu、右下角右圖）＝沒圖的佔位那排直條在框裡跑（user 2026-12-02：「這個menu的btn，改成我們設計的placeholder（marquee在跑的那個）」；
+     直條畫在 page.css 佔位那條、.bar-rect::before）；hover／鍵盤聚焦／選單開著＝抓最靠近正中的那根、拉寬到整格（.bar-grab，chrome.js syncGrab）。
+     原本＝實心骨牌、hover／開著中央的圓孔淡出來（--hole，2026-11-18～12-01） */
+  .bar-grab { position: absolute; top: 0; bottom: 0; left: 0; background: currentColor; }
+  /* 手機右圖 dialog 裡那顆關閉鈕＝開著的樣子（同 menu 開著）：直接是拉寬好的整格、不跑 */
+  .figure-obj-close .bar-rect { background: currentColor; }
+  .figure-obj-close .bar-rect::before { content: none; }
 
   /* ── 選單：透明、固定寬 --menu-w；預設滑出左側。照 user 截圖：主選單在上、次選單＋語言鈕推到底，字級同底列 ── */
   .site-menu {
@@ -259,14 +267,15 @@
   /* 糊＝選項自己（filter）：照它在框裡的位置（view timeline，框的上下各縮 --f），從跨進那段的地方糊到框的邊＝--blur，再乘上那一邊開了幾成。
      不用毛玻璃（backdrop-filter）蓋在兩端：選單是透明的＝連後面已經糊過的內容一起再糊一次、在框的邊切出線（user：「有個很明顯的分割線」「底部還多一個 blur」）；
      讓選單變成 backdrop root（filter）也不行：底是透明的，毛玻璃只會把糊過的字疊在清楚的字上、糊不掉（2026-11-24 都試過）。
-     不支援 scroll-driven 的瀏覽器（Firefox）＝不淡不糊、框的邊直接切 */
+     不支援 scroll-driven 的瀏覽器（iPadOS／iOS 26 以前的 Safari、Firefox）＝那四個數改由 chrome.js menuEdges 照同一套算式寫
+     （user 2026-12-02：「menu的上下blur不見了，因爲ipad的高度比較小，所以這點還是需要拿回來」；原本這種瀏覽器不淡不糊、框的邊直接切） */
+  .site-menu-nav li { filter: blur(calc(var(--blur) * max(var(--et) * var(--st), var(--eb) * var(--sb)))); }
   @supports (animation-timeline: view()) {
     .site-menu-nav { animation: menu-st linear both, menu-sb linear both; animation-timeline: scroll(self); animation-range: 0 var(--f), calc(100% - var(--f)) 100%; }
     .site-menu-nav li {
       animation: menu-et linear both, menu-eb linear both;
       animation-timeline: view(block var(--f));
       animation-range: exit 0px exit var(--f), entry calc(100% - var(--f)) entry 100%;
-      filter: blur(calc(var(--blur) * max(var(--et) * var(--st), var(--eb) * var(--sb))));
     }
   }
   @keyframes menu-st { to { --st: 1; } }
@@ -279,6 +288,7 @@
   /* 捲動框裡的捐款那組直接接在入學下面＝第二組、隔分區的 gap（user 2026-11-25：「捐款那組是要放在入學下面，是第二組」；原本 margin-top: auto 推到框底） */
   /* 語言鈕＋深色模式：跟上面固定的聯絡同一組，聯絡 → EN → 深色模式 之間都是選項間距 sm（user 2026-11-25：「聯絡跟en是同一組、sticky」，
      順序先「將mode放在en上面吧」、再「兩者交換」；原本深色模式＋語言鈕自己一組、跟上面那組之間 xl） */
+  .menu-ruler { display: none; }   /* 只有橫向手機用（下面 lp 那段）：撐寬用的隱形字 */
   .menu-tools { margin-top: var(--spacing-sm); display: flex; flex-direction: column; align-items: flex-start; gap: var(--spacing-sm); }
   /* 至少一行字高；icon＝骨牌的高（下一條）比 EN 那行高一點。
      EN → 深色模式＝聯絡 → EN（user 2026-11-26：「en到mode之間的gap要跟聯絡到en的一樣…可能要加上line height」）：字 ↔ 字兩邊各有半個行距、
@@ -313,18 +323,17 @@
     margin: calc((1lh - var(--dot-size)) / 2) 0 0 0.5em;
     border-radius: 50%;
     background: currentColor;
-    clip-path: inset(0px);   /* 換語言時切出去／切進來（下面 strokes-out／in）：none 跟 inset 不能補間 */
   }
   /* 中文的選項（都是中文字結尾）：扣掉最後一個字右邊燒在字體裡的字距（0.205em＝scripts/build-fonts.py TRACKING）＝跟 hover 收完的圓點同一個位置（item-marquee.js TRACK；user 2026-11-23） */
   html:not([lang="en"]) .site-menu .nav-link.active::after { margin-left: calc(0.5em - 0.205em); }
-  /* 換語言（lang.js）：留著的圓點先從左往右切出去 → 換字（整個畫面 fade）→ 照新的字從左到右切進來（同圓點的出場／進場：DUR.fast、wipe；
-     user 2026-11-24 直條那時定的：「切換成英文的時候，應該要看英文的寬度，再做一次 stroke 的進出場」）。選中那項的常駐圓點＋hover 著留著的那一顆
-     （item-marquee.js 收完的 data-phase stroke；還在跑的那幾段是 Web Animations、蓋過這兩條）。換字時 strokes-out 還掛著＝新畫面那張也沒有圓點 */
+  /* 換語言（lang.js）：留著的圓點先淡出 → 換字（整個畫面 fade）→ 照新的字的位置淡進來（user 2026-12-02：「這個跟在選項後面的圓圈，在做切換動畫時是clip，
+     我想改成fade即可」＝同 hover 收完那一顆的進出：只淡、不糊、--dur-fade、--ease-standard；11-24 起是從左往右切出去、切進來）。選中那項的常駐圓點＋hover 著留著的那一顆
+     （item-marquee.js 收完的 data-phase stroke，含 chevron、share；還在跑的那幾段是 Web Animations、蓋過這兩條）。換字時 strokes-out 還掛著＝新畫面那張也沒有圓點 */
   html.strokes-out .site-menu .nav-link.active::after,
-  html.strokes-out .item-cover[data-phase="stroke"] { clip-path: inset(0px 0px 0px 100%); transition: clip-path var(--dur-fast) var(--ease-wipe); }
+  html.strokes-out .item-cover[data-phase="stroke"] { opacity: 0; transition: opacity var(--dur-fade) var(--ease-standard); }
   html.strokes-in .site-menu .nav-link.active::after,
-  html.strokes-in .item-cover[data-phase="stroke"] { animation: stroke-in var(--dur-fast) var(--ease-wipe); }
-  @keyframes stroke-in { from { clip-path: inset(0px 100% 0px 0px); } }
+  html.strokes-in .item-cover[data-phase="stroke"] { animation: stroke-in var(--dur-fade) var(--ease-standard); }
+  @keyframes stroke-in { from { opacity: 0; } }
 
   /* ── 底列：三欄 [左 menu／intro] [中 動態] [右 右圖的開關（PC 以外，user 2026-11-23；原本空著＝footer 鈕 2026-11-21 搬進選單＝聯絡頁）]；整列貼底 --bar-pad。
      兩側等寬（--side-min＝左欄內容寬，chrome.js fitBar 量）＝動態永遠畫面正中；
@@ -350,7 +359,7 @@
   /* 手機：首頁的 news 跑馬燈＝logo 全寬（user 2026-11-26：「這個news外面的寬度設成logo寬度的全寬好了，在手機上」；原本中欄＝兩側讓給 menu／play／右圖的鈕之後剩下的，87～303）：
      中欄固定 --logo-w、兩側平分剩下的、不留 gap＝跑馬燈的左右緣對齊 logo 的兩端（390 寬＝55～335）。左邊 menu＋play 比那一欄寬＝play 疊進跑馬燈的左端
      （user 選的時候知道：長標題捲動時從它底下過）→ 左邊那組墊在上層、點得到。桌面照舊（--news-w＝logo 直條那一段、兩側 --side-min） */
-  @media (max-width: 767px) {
+  @media screen(upright) {
     .site-bar { grid-template-columns: minmax(0, 1fr) var(--logo-w) minmax(0, 1fr); column-gap: 0; }
     .bar-left { position: relative; z-index: 1; }
   }
@@ -360,16 +369,18 @@
   body[data-page="404"] .bar-lang { display: flex; }
   body[data-page="404"] .menu-btn { display: none; }
   .figure-ctrl { --bar-gap: var(--spacing-sm); }   /* 放大 dialog 的控制列：鈕之間同底列左邊那一排的間距（下面 .figure-nav） */
-  @media (min-width: 768px) {
+  @media screen(desk) {
     .site-bar, .figure-ctrl { --bar-gap: var(--spacing-md); }
   }
 
   /* 矩形鈕＝矩形＋名字。名字平常視覺隱藏（仍是無障礙名稱、跟語言走，lang.js），hover／鍵盤聚焦才排進版面；
      menu 鈕的名字永遠不出（user 2026-11-21：hover、點開選單都不要文字說明；原本 hover 出、選單開著常駐），只剩報讀名稱；
      play（intro）鈕也是（user 2026-11-23：hover 時拿掉「簡介」這個字）；右下角右圖的鈕也是（同 menu 鈕，user 2026-11-23） */
-  .bar-btn { display: inline-flex; align-items: center; gap: 0.5em; flex: none; color: inherit; }
+  .bar-btn { display: inline-flex; align-items: center; gap: 0.5em; flex: none; color: inherit; -webkit-tap-highlight-color: transparent; }
+  /* 不要 iOS 點下去的反白（user 2026-12-02 iPad：「這個menu btn在點擊的時候，會突然放大再縮小」）：觸控時可點範圍用下面的 ::before 撐大了，
+     Safari 的反白蓋在整個撐大的範圍上＝看起來鈕突然變大、放開又縮回去 */
   /* 矩形＝logo 兩端那顆骨牌：寬高 45:70，大小＝logo 上那顆（--block-h，user 2026-11-18；原本 1.25em 同 play icon） */
-  .bar-rect { --h: var(--block-h); position: relative; display: block; width: calc(var(--h) * 45 / 70); height: var(--h); background: currentColor; }
+  .bar-rect { --h: var(--block-h); position: relative; display: block; width: calc(var(--h) * 45 / 70); height: var(--h); overflow: hidden; }   /* 裡面＝直條跑馬燈（上面 .bar-grab 那段） */
   /* 名字收著＝寬 0＋透明、留在版面流裡（左右負 margin 抵掉 .bar-btn 的 gap＝不佔位），只當報讀名稱、跟語言走（lang.js）。
      有名字的三顆（menu、play、右圖）都不出（見上）；原本 hover／鍵盤聚焦時寬跟著淡入一起長出來（grid 一欄 0fr ↔ 1fr），2026-11-27 沒有鈕在用、拿掉了。
      minmax(0, …)：字是匿名 grid item、設不了 min-width，欄的下限寫 0 才收得到 0 */
@@ -397,8 +408,8 @@
      原本 menu 鈕撐成選單欄那一格、play 滑到選單右緣，user 2026-11-03）。play 在首頁＝內容，選單開著模糊＋疊白（下面手機那段之後） */
   .menu-btn { position: relative; justify-content: flex-start; transition: var(--transition-fade); }   /* fade：首頁展開動態時跟 play 一起模糊（下面） */
   /* 手機選單＝全螢幕（user 2026-11-22；桌面照舊左邊一欄）：選單吃滿畫面、內容不右推（原地模糊＋疊白，選單直接疊在上面）；
-     點選單的空白處＝收選單（chrome.js；原本點右邊內容收，那塊現在被選單蓋住） */
-  @media (max-width: 767px) {
+     點選單的空白處＝收選單（chrome.js；原本點右邊內容收，那塊現在被選單蓋住）。橫向手機也是全螢幕（phone＝直式＋橫向），排法在下面 lp 那段 */
+  @media screen(phone) {
     /* 手機的選單字級 lg（user 2026-11-25：「手機上 menu 的大小改成 lg」；全螢幕的選單＝字可以大一階。桌面照舊 md；
        11-22 定的是手機跟 PC 同一階 md——這裡是 user 點名的例外） */
     .site-menu { width: 100%; @apply text-lg; }
@@ -407,6 +418,31 @@
        play 不吃指標＝按下去落在底列本身＝只收選單（chrome.js，同動態）。logo 到頂了（展開動態）＝同別頁照常清楚。logo 原本的位移過場要一起寫 */
     body[data-page="index"] .site-logo { transition: top var(--dur-slow) var(--ease-standard), transform var(--dur-slow) var(--ease-standard), var(--transition-fade); }
     html.menu-open:not(.news-open) body[data-page="index"] .site-logo { filter: blur(var(--blur)); opacity: 0.4; }
+  }
+  /* 橫向手機的選單＝分欄（user 2026-12-02：「這個menu打開的時候，應該是分col的排版，不是一個col排到底」——畫面矮、一欄排不完）：4 欄 × 3 列＝
+     主選單兩欄（關於、合作企業、師資｜課程、作品、動態）｜規章那組｜聯絡、EN、深色模式。四欄等寬、隔一個 gutter＝12 欄的每 3 欄（第二欄的左緣＝內文的左緣）；
+     每一層都是同樣的等寬欄＋同樣的 gap＝欄線對得上（不用 subgrid）。從起始線排起。
+     捲動框（.site-menu-nav）照舊＝前三欄：還是放不下（更矮的畫面）就自己捲、兩端淡出；第四欄不捲。
+     EN、深色模式（.menu-tools）跟聯絡不在同一個容器＝放進第四欄同一格、往下讓聯絡那一行＋一個選項間距。
+     第四欄貼右、裡面的字齊左（user 2026-12-02：「這個第四col的位置離前面三個col遠一點就好了，這樣才看得出分別」——原本跟前三欄等距，
+     「規章與政策」又長＝第四欄看起來反而最近；先做成靠右對齊，同一天：「裏面的文字齊左」）：右緣＝內距那條線＝右下角那顆鈕的右緣，欄寬＝最寬的那一行＝聯絡；前三欄不動。
+     EN、深色模式在另一個容器、量不到聯絡多寬 → .menu-tools 裡放一個看不到的「聯絡」（.menu-ruler，header.html；字跟著介面文字、語言換）把它撐成一樣寬，
+     兩塊都貼右＝左緣對齊。中文版最後一個字右邊燒的字距（0.205em）扣掉＝字本身貼著那條線；
+     聯絡是當前頁時那顆常駐的圓點改放在字的左邊（放右邊會凸出內距那條線） */
+  @media screen(lp) {
+    .site-menu, .site-menu-links, .site-menu-nav, .menu-main { display: grid; column-gap: var(--spacing-gutter); align-content: start; }
+    .site-menu, .site-menu-links { grid-template: minmax(0, 1fr) / repeat(4, minmax(0, 1fr)); }
+    .site-menu { padding-inline: var(--container-padding); }
+    .site-menu > *, .site-menu-links > * { padding-inline: 0; }
+    .site-menu-links { grid-area: 1 / 1 / 2 / -1; }
+    .site-menu-nav { grid-column: span 3; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .menu-main { grid-column: span 2; grid-template: repeat(3, auto) / repeat(2, minmax(0, 1fr)); grid-auto-flow: column; }
+    .site-menu-links > .menu-sub { place-self: start end; }
+    .menu-tools { grid-area: 1 / 4; place-self: start end; display: grid; justify-items: start; margin-top: calc(1lh + var(--spacing-sm)); }
+    .menu-ruler { display: block; height: 0; visibility: hidden; white-space: nowrap; }
+    .menu-ruler, .menu-tools > .lang-btn { grid-area: 1 / 1; }   /* 疊在同一格＝不多佔一列 */
+    html:not([lang="en"]) :is(.site-menu-links > .menu-sub, .menu-tools) { margin-right: -0.205em; }
+    .site-menu-links > .menu-sub .nav-link.active::after { right: calc(100% + 0.5em); }
   }
   /* 首頁的 play 鈕＝首頁的內容（手機 user 2026-11-24 起、桌面同一天跟進：「play 就不需要移動，只需要被模糊即可」）：選單開著同 #page-content、動態模糊＋疊 60% 白，
      原地不動；不吃指標＝按下去落在底列本身＝只收選單（chrome.js，同動態） */
@@ -417,10 +453,12 @@
   html:is(.news-open, .news-closing) body[data-page="index"] .play-btn { filter: blur(var(--blur)); opacity: 0.4; pointer-events: none; }
   /* 首頁展開動態：底列正中浮一顆骨牌、中央圓點常駐＝active（user 2026-11-25：「會有一個 icon 懸浮在畫面底部，就跟作品的那一頁一樣，但只有一個 icon，
      暫時先用點來表示 active，一樣背後要加上 blur」；背後＝作品頁那塊 .fs-blur，下面）。點了＝收回去（chrome.js；同 menu 鈕：開著圓點常駐、再點就關）。
-     跟底列的動態同一格：動態淡完它才淡進來（--news-wait＝同 logo、清單，home.css），收合／選單開／換頁＝馬上淡掉、淡完才 hidden。
+     跟底列的動態同一格：動態淡完它才淡進來（--news-wait＝同 logo、清單，home.css），收合／換頁＝馬上淡掉、淡完才 hidden。
+     選單開著＝不消失、模糊＋疊白、不吃指標（user 2026-12-02：「news打開時，又打開menu時，這個news下面的箭頭不需要消失，我現在點擊其他頁面，這個箭頭會閃一下」——
+     原本選單開就淡掉，從選單點別頁＝先收選單（它淡回來）再換頁（又淡掉）；同右下角的右圖鈕、play）；背後的毛玻璃照舊收掉（後面的清單本來就糊了）。
      淡的是骨牌跟毛玻璃每一層自己、不掛在鈕上（鈕會變 backdrop root＝毛玻璃糊不到底下的清單；同 .figure-ctrl） */
   /* 不在底列裡、自己一層（header.html）：展開時底列降到清單底下（下面），這顆浮在清單上面。位置＝底列那一排的正中（那一排高＝骨牌高＝這顆的高） */
-  .news-btn { position: fixed; z-index: 60; left: 50%; bottom: var(--bar-pad); translate: -50% 0; color: var(--theme-fg); visibility: hidden; transition: visibility 0s var(--dur-fade); }
+  .news-btn { position: fixed; z-index: 60; left: 50%; bottom: var(--bar-pad); translate: -50% 0; color: var(--theme-fg); visibility: hidden; transition: visibility 0s var(--dur-fade), filter var(--dur-fade) var(--ease-standard); }
   /* 展開著（含滑走那段）底列在清單底下（user 2026-11-25：「這個news在手機上，應該是z index在play上面」）：糊掉的 menu、play 是背景，被清單蓋到的地方看不到。
      z 0＝跟 #page-content 同一層、DOM 在前面＝畫在它底下。選單開著照舊浮在上面（menu 鈕要清楚、點得到） */
   html:is(.news-open, .news-closing):not(.menu-open) body[data-page="index"] .site-bar { z-index: 0; }
@@ -431,15 +469,19 @@
   /* icon＝news.svg（user 2026-11-25 給的；先做的是骨牌＋中央圓點常駐＝暫代 active）：大小同其他 icon＝骨牌的高；hover＝下方一顆圓點（icon hover 那條） */
   .news-btn .icon { font-size: var(--block-h); opacity: 0; filter: blur(var(--blur)); transition: var(--transition-fade); }
   .news-btn .fs-blur > i { opacity: 0; }
-  html.news-open:not(.menu-open, .page-leaving) body[data-page="index"] .news-btn { visibility: visible; transition: visibility 0s var(--news-wait); }
-  html.news-open:not(.menu-open, .page-leaving) body[data-page="index"] .news-btn .icon { opacity: 1; filter: none; transition-delay: var(--news-wait); }
+  html.news-open:not(.page-leaving) body[data-page="index"] .news-btn { visibility: visible; transition: visibility 0s var(--news-wait), filter var(--dur-fade) var(--ease-standard); }
+  html.news-open:not(.page-leaving) body[data-page="index"] .news-btn .icon { opacity: 1; filter: none; transition-delay: var(--news-wait); }
+  /* 糊掛在鈕上、不掛在 icon：icon 是 mask 畫的，filter 比 mask 先算＝糊完又被 mask 切回清楚的形狀（user 2026-12-02：「應該要blur才對」——先掛在 icon 上、看不出糊）。
+     鈕有 filter＝變 backdrop root、背後的毛玻璃糊不到底下，選單開著那幾層本來就收掉了（下面） */
+  html.news-open.menu-open:not(.page-leaving) body[data-page="index"] .news-btn { pointer-events: none; filter: blur(var(--blur)); }
+  html.news-open.menu-open:not(.page-leaving) body[data-page="index"] .news-btn .icon { opacity: 0.4; transition-delay: 0s; }
   html.news-open:not(.menu-open, .page-leaving) body[data-page="index"] .news-btn .fs-blur > i { opacity: 1; transition-delay: var(--news-wait); }
   html.news-open:not(.menu-open, .page-leaving) body[data-page="index"] .news-btn .fs-blur::after { opacity: 0.6; transition-delay: var(--news-wait); }
 
   /* ── 內頁右圖在 PC 以外（手機、iPad；user 2026-11-13 手機稿、2026-11-23 起 iPad 也是）＝底列右下角那顆鈕（底列第三欄、右緣對齊內距；2026-11-25 搬到右緣中線過、同一天搬回來；
      長得跟 menu 鈕一樣＝骨牌，hover／鍵盤聚焦中央圓點，名字不出；user 2026-11-23，原本是畫面右緣中線上幾根 stroke 圍成的圓）。
      點了開 .figure-dialog 放大（PC 的右圖在 main 裡，page.css .page-figure；HTML 掛 pc:hidden）；有右圖那一格的頁 chrome.js syncFigure 才標 .has-figure。
-     進出場走網站 transition：沒圖／換頁淡出，淡完才 hidden；選單開著＝模糊＋疊白、不吃指標（按下去＝只收選單），不消失
+     進出場走網站 transition：沒圖淡出，淡完才 hidden；選單開著＝模糊＋疊白、不吃指標（按下去＝只收選單），不消失
      （user 2026-11-27：「打開menu的時候，圖的icon不需要消失，blur即可」；同首頁的 play 鈕） ── */
   .figure-btn {
     grid-column: 3;
@@ -452,7 +494,7 @@
   }
   .figure-btn.has-figure { opacity: 1; visibility: visible; filter: none; transition: var(--transition-fade), visibility 0s; }
   html.menu-open .figure-btn.has-figure { filter: blur(var(--blur)); opacity: 0.4; pointer-events: none; }
-  html.page-leaving .figure-btn.has-figure { opacity: 0; visibility: hidden; filter: blur(var(--blur)); transition: var(--transition-fade), visibility 0s var(--dur-fade); }
+  /* 換頁不淡（user 2026-12-02：「如果是有右下角的btn，那麽切換頁面時，這個右下角btn不用fade之後再出現」）：留著，換完內容 syncFigure 看新頁有沒有右圖，沒有才淡出 */
 
   /* ── 右圖的 object（user 2026-11-22；object.js）：一張畫布放在殼上，換頁不重來。
      PC：fixed，位置大小由 object.js 每一幀照當頁右圖那一格（page.css .page-figure > *）擺——選單開著那一格縮小、移位，它跟著走。
@@ -520,9 +562,10 @@
   .bar-news-copy > span.is-current { opacity: 1; visibility: visible; filter: none; transition: var(--transition-fade), visibility 0s; }
   /* 內頁：子層的 visible 會蓋過 .bar-news 的 hidden＝看不到卻點得到（作品頁 hover 排法鈕旁邊會連到動態頁）→ 這則也跟著淡完才 hidden */
   body:not([data-page="index"]) .bar-news-copy > span { visibility: hidden; transition: var(--transition-fade), visibility 0s var(--dur-fade); }
-  html:is(.news-open, .news-closing) .bar-news-track { opacity: 0; filter: blur(var(--blur)); }
+  /* 內頁也藏著（user 2026-12-02：news 開著從選單去別頁，底列的 news 會閃一下）：換頁時 .bar-news 在淡出、同時 news-open 拿掉＝這層又淡回來，兩個疊起來就露一下 */
+  html:is(.news-open, .news-closing) .bar-news-track, body:not([data-page="index"]) .bar-news-track { opacity: 0; filter: blur(var(--blur)); }
   /* 淡掉的這段也不吃指標（user 2026-11-26：「news打開的時候要擋住hover的設定…下面的news會被hover一遍」）：看不到卻照樣 hover＝蓋黑收圓點在底下跑，
-     收回去淡回來時就露出來。按下去落在底列本身＝點動態以外＝收回去（chrome.js），同 menu、play */
+     收回去淡回來時就露出來 */
   html:is(.news-open, .news-closing) .bar-news { pointer-events: none; }
 
   /* ── 放大 dialog（lightbox：相簿、封面、報導截圖、作品頁總覽、手機的右圖 object、首頁的 intro 影片；user 2026-11-13 起）：蓋滿畫面、透明。
@@ -556,7 +599,7 @@
   /* 桌面：最寬＝畫面扣掉兩邊各「畫面左緣到內容區」那段（內距＋1 欄＋gutter）＝12 欄中間的 10 欄，圖片、影片都是（user 2026-11-27：
      「這個lightbox的最寬，我覺得可以調整成畫面中，這個左邊緣到内容區的空間（作爲兩邊的padding）」；原本圖片＝內文 6 欄、影片＝扣兩邊內距）。
      手機照舊（圖片＝內文寬、影片吃滿扣內距）；手機的右圖 object 不算 */
-  @media (min-width: 768px) {
+  @media screen(md) {
     .figure-dialog:not(.is-object) { --fig-w: calc((100vw - 2 * var(--container-padding) - 11 * var(--spacing-gutter)) / 12 * 10 + 9 * var(--spacing-gutter)); --fig-max: var(--fig-w); }
   }
   .figure-dialog::backdrop { background: none; }
@@ -575,12 +618,14 @@
      圖片同一天：「一樣，這個圖片應該是要對齊中間，不是頂部」）。圖片照比例撐滿框、小圖也放大（page.css .figure-dialog-body > img；11-24 照 SCCD 小圖不放大） */
   .figure-stage:has(> .figure-dialog-body > :is(iframe, video, img, canvas)) { align-items: center; }   /* canvas＝手機的右圖 object（user 2026-11-24：「這個也要在畫面中間」） */
   .figure-dialog.is-object { --fig-bottom: var(--top-h); }   /* 手機的右圖 object 照舊在畫面正中（上下各一個 --top-h）：它沒有 ‹ X › 那一排 */
+  /* 橫向手機：畫面矮、object 的大小卡在高 → 上下只讓 logo 那一行（骨牌高），不是兩倍（user 2026-12-02：「ASCII在手機上應該要再更大一點，目前太小了」）。
+     --top-h 在 dialog 上換掉＝上面的 --fig-h、舞台的內距跟著算 */
+  @media screen(lp) { .figure-dialog.is-object { --top-h: var(--block-h); } }
   /* 手機的右圖 object（.is-object，chrome.js openObjectDialog；user 2026-11-24）：沒有 ‹ X ›（整組控制列不出）；
      關閉＝打開它的那顆骨牌，在底列 .figure-btn 的位置（右＝內距、底＝--bar-pad、高＝那一行），中央圓點常駐＝同 menu 鈕開著 */
   .figure-obj-close { display: none; }
   .figure-dialog.is-object .figure-ctrl { display: none; }
   .figure-dialog.is-object .figure-obj-close { @apply text-md; display: inline-flex; align-items: center; position: absolute; right: var(--container-padding); bottom: var(--bar-pad); height: max(1.5em, var(--block-h)); }
-  .figure-dialog.is-object .figure-obj-close .bar-rect { --hole: 1; }
   /* 先讓背景跟 logo 動、動完內容（影片＋控制列）才淡出來（user 2026-11-23；chrome.js openFigure 掛 .is-waiting） */
   .figure-dialog.is-waiting .figure-stage { opacity: 0; filter: blur(var(--blur)); }
   /* 關燈／開燈（chrome.js lights）、首頁 → 作品頁（logo 在上移，chrome.js syncPageTheme）：背景跟 logo 的顏色一起過場（user 2026-11-23：「背景跟 logo 同時開始動畫，logo fade 成白色」），時長同 logo 上移；
@@ -744,5 +789,3 @@
 @property --sb { syntax: '<number>'; inherits: true; initial-value: 0; }
 @property --et { syntax: '<number>'; inherits: false; initial-value: 0; }
 @property --eb { syntax: '<number>'; inherits: false; initial-value: 0; }
-/* 骨牌的圓孔挖了幾成（.bar-rect）：註冊成數字才補得了間 */
-@property --hole { syntax: '<number>'; inherits: false; initial-value: 0; }

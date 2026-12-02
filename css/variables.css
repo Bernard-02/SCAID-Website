@@ -1,6 +1,6 @@
 /* ========================================
    CSS Variables — Design System（手機優先：:root＝手機值，≥768 在下方放大）
-   token 架構沿用 SCCD（字級／間距／motion／theme）；介面色只有黑白＋淺灰（網站本身是彩色的）
+   token 架構沿用 SCCD（字級／間距／motion／theme）；介面色＝藍（--color-blue）＋白＋淺灰（網站本身是彩色的）
    ⚠️ 改完任何 token 都要 `npm run build:css`（頁面吃的是 output.css）
    ======================================== */
 
@@ -12,6 +12,9 @@
   /* ===== Colors：介面色（黑白＋灰階；網站內容是彩色的，不轉灰階，user 2026-11-19） ===== */
   --color-black: #000000;
   --color-white: #FFFFFF;
+  /* 主色（user 2026-12-02：「白天的字跟logo svg，都改成這個顔色。然後夜晚則是文字跟logo svg是白色，但背景是這個顔色」）：
+     白天＝白底藍字、夜晚＝藍底白字（原本黑白）。換顏色＝這一行＋下面兩處 46, 80, 144（--theme-fg-rgb／--theme-bg-rgb）＋夜晚的 --light-gray */
+  --color-blue: #2e5090;
 
   /* 淺灰底：灰底元件一律用這個（Tailwind bg-light-gray） */
   --light-gray: #f2f2f2;
@@ -104,30 +107,32 @@
   --transition-fade: opacity var(--dur-fade) var(--ease-standard), filter var(--dur-fade) var(--ease-standard);
 
   /* ===== Theme tokens：元件一律用 var(--theme-fg)／var(--theme-bg)，深色模式只換這組 ===== */
-  --theme-fg: var(--color-black);
+  --theme-fg: var(--color-blue);
   --theme-bg: var(--color-white);
-  --theme-fg-rgb: 0, 0, 0;
+  --theme-fg-rgb: 46, 80, 144;
   --theme-bg-rgb: 255, 255, 255;
 }
 
-/* ===== 深色模式（user 2026-11-21；選單 EN 上面那顆 .theme-btn 切，chrome.js）：黑底白字、灰底佔位換深灰。
+/* ===== 深色模式（user 2026-11-21；選單 EN 上面那顆 .theme-btn 切，chrome.js）：藍底白字（2026-12-02 前黑底）、灰底佔位換成淺一點的藍。
    data-theme 由各頁 <head> 那行 inline script 在 CSS 之前套上（一進來照時間決定、記在 sessionStorage scaid:theme），不會先閃一下白 ===== */
 :root[data-theme="dark"] {
   color-scheme: dark;
   --theme-fg: var(--color-white);
-  --theme-bg: var(--color-black);
+  --theme-bg: var(--color-blue);
   --theme-fg-rgb: 255, 255, 255;
-  --theme-bg-rgb: 0, 0, 0;
-  --light-gray: #1f1f1f;
+  --theme-bg-rgb: 46, 80, 144;
+  --light-gray: #43629b;   /* 藍底疊一成白（原本黑底上的 #1f1f1f 在藍底上是一塊髒灰） */
 }
 
-/* ===== 桌面 ≥768 ===== */
 /* ===== 大尺寸手機 ≥414（iPhone Plus／Max）：左右內距 20（Apple 的 layout margin；user 2026-11-22）。要寫在 ≥768 前面＝桌面蓋得掉 ===== */
 @media (min-width: 414px) {
   :root { --container-padding: 1.25rem; }
 }
 
-@media (min-width: 768px) {
+/* 斷點的名字（desk／md／lp…）＝tailwind.config.js 的 screens。分兩種（user 2026-12-02 橫向手機）：
+   大小（字級、間距、頂底的距離）＝desk 才放大，橫向手機照手機的（「文字大小上，都是以手機爲主」「橫向的内容起始位置，應該是logo的兩倍即可」）；
+   版型（12 欄、內文 6 欄、寬的那張 logo）＝md，橫向手機也是 */
+@media screen(desk) {
   :root {
     --font-size-lg: 2rem;       /* 32px（user 2026-11-21，原本 1.6rem） */
     --font-size-md: 1.35rem;    /* 21.6px */
@@ -143,12 +148,16 @@
     --top-h: 7rem;
     --bar-h: 6rem;
     --bar-pad: 3rem;
+  }
+}
+@media screen(md) {
+  :root {
     --menu-w: 18rem;
     --col-w: min(60vw, 32rem);
     --logo-w: var(--col-w);     /* 桌面 logo 同動態欄寬 */
     /* 底列跑馬燈的寬＝logo 第一根直條的左緣到最後一根的右緣（user 2026-11-26「也改成跟内容的寬度一樣」；展開的清單 2026-11-27 起是 .page-body 的 6 欄）：
        展開時 logo 停在系名那 17 根的 stroke 版，直條那一段＝logo 寬扣兩端各「骨牌 45＋間隙 20」個 viewBox 單位（logo.js BLOCK／GAP） */
-    --news-w: calc(var(--col-w) * (var(--logo-vb-w) - 130) / var(--logo-vb-w));
+    --news-w: calc(var(--logo-w) * (var(--logo-vb-w) - 130) / var(--logo-vb-w));
     --rail-w: 0px;
     --body-w: calc((100vw - 2 * var(--container-padding) - var(--spacing-gutter)) / 2);
     --item-thumb-w: calc((var(--body-w) - 5 * var(--spacing-gutter)) / 6 * 1.5 + var(--spacing-gutter) / 2);
@@ -156,12 +165,21 @@
     --logo-vb-h: 115.88;
   }
 }
+/* 橫向手機的 logo：骨牌＝同一支手機直拿時的大小（user 2026-12-02：「我在手機上看logo很大」「這個下面的btn在手機上太大了，應該要比照直式手機的才對」——
+   底列的鈕、圓點、起始線都從 --logo-w 算）。括號裡＝直式的 logo 寬（:root 那條 --logo-w 把 rail 展開、100vw 換成短邊 100vmin），
+   圖是寬的那張＝乘上兩張圖的寬比（642.66＝Logo Text Mobile.svg），骨牌高才一樣 */
+@media screen(lp) {
+  :root { --logo-w: calc(((100vmin - 2 * var(--container-padding)) * 0.75 + 0.75 * var(--spacing-gutter)) * var(--logo-vb-w) / 642.66); }
+  /* 清單縮圖／詳細頁照片＝內文欄 6 欄裡的 2 欄（2 個欄寬＋1 個 gutter；user 2026-12-02：「这个list的图片好像跟直式的不一样」→ 問了之後「内文的兩欄」）：
+     橫向的內文欄只有 350～390px，照桌面的 1.5 欄只剩 75～87px（直式是 4 欄裡的 2 欄＝132px）；2 欄＝844 寬 121px、750 寬 105px */
+  :root { --item-thumb-w: calc((var(--body-w) - 5 * var(--spacing-gutter)) / 6 * 2 + var(--spacing-gutter)); }
+}
 
 /* 英文版（lang.js 掛 <html lang="en">）：logo 文字版去掉中文那行（user 2026-11-23：「要做位移對齊，不是直接切」）＝框的高只到英文最後一行的底，
    右骨牌（logo.js：降到 --logo-vb-h − 骨牌高）就對齊那一行、中文那行在框外。手機英文三行（底 115.02）；桌面兩行（底 70.01＝剛好一個骨牌高：
    文字版跟 stroke 版一樣一行高，右骨牌不往下降） */
 html[lang="en"] { --logo-vb-h: 115.02; }
-@media (min-width: 768px) {
+@media screen(md) {
   html[lang="en"] { --logo-vb-h: 70.01; }
 }
 /* 英文版的行距（中英分開，user 2026-11-24）：跟上面 :root 那組（中文）一階一階對，要調英文改這裡 */

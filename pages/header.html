@@ -53,6 +53,8 @@
          （user 2026-11-25：「聯絡跟en是同一組、sticky」；同一天先「將mode放在en上面吧」、再「mode跟en的位置，兩者交換」——中間深色模式鈕搬到底列右下角過、又搬回來）。
          深色模式鈕＝icon（user 2026-11-27 給的 day、night 兩張疊著、淡入淡出），開關狀態走 aria-pressed（chrome.js）；語言鈕顯示「要切過去」的語言，文字由 lang.js 填 -->
     <div class="menu-tools">
+      <!-- 橫向手機才用到（chrome.css lp 那段）：看不到的「聯絡」，把這一組撐成跟上面的聯絡一樣寬＝貼右之後左緣對齊。別處 display: none -->
+      <span class="menu-ruler" data-label="nav.contact" data-en="Contact" aria-hidden="true">聯絡</span>
       <button type="button" class="lang-btn" aria-label="切換為英文">EN</button>
       <button type="button" class="theme-btn" aria-pressed="false"><span class="icon icon-day" aria-hidden="true"></span><span class="icon icon-night" aria-hidden="true"></span><span data-label="menu.dark-mode" class="sr-only" data-en="Dark mode">深色模式</span></button>
     </div>
@@ -98,7 +100,7 @@
     <!-- 右圖 object 的開關（PC 以外；user 2026-11-13 手機稿、2026-11-22 改成 object 可以打開、關閉）：右下角、長得跟 menu 鈕一樣（骨牌；user 2026-11-23，
          原本是內頁右緣中線上幾根 stroke 圍成的圓；2026-11-25 疊在右下角的深色模式鈕上面、搬到右緣中線過，同一天 user：「圖片在手機上回到右下角」）。
          名字不出、只當報讀名稱（同 menu 鈕）。點了開 #figure-dialog、把 object 搬進去（chrome.js／object.js）；該頁有右圖那一格才標 .has-figure 現身 -->
-    <button type="button" class="bar-btn figure-btn pc:hidden" aria-haspopup="dialog">
+    <button type="button" class="bar-btn figure-btn desk:hidden" aria-haspopup="dialog">
       <span data-label="common.view-image" class="bar-label" data-en="View image">看圖片</span><span class="bar-rect"></span>
     </button>
   </div>

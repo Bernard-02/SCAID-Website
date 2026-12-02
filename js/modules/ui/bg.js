@@ -3,8 +3,8 @@
  * 背景＝從背景試驗場（https://claude.ai/artifact/YJ4JpmdDhwZsArffEnphKX）抽出網站用得到的部分，只刪不改；試驗場保留完整的內容。
  * 要調整＝先改試驗場、再把改到的那幾段照原文抽過來。標「網站自己的（試驗場沒有）」或註解寫「網站：」的那幾段，試驗場沒有。
  * 游標一動就畫出光（WebGL 的光跡「光有 movement」＋筆觸試驗場的筆刷），光自己會淡掉；隔著看得見的中空板（板條錯位、反光、邊線）。
- * 網站用的設定（user 2026-11-26 選的）：中空板＝看得見、筆刷＝整支筆（開站那支：炭筆；換頁、定時隨機換一支）、錯位 1.5、深淺 100%、
- * 濃度＝bg.css 畫布的 opacity；光的顏色：白天＝粉彩，夜晚＝隨機抽「原來的光」或「粉彩」。
+ * 網站用的設定（user 2026-11-26 選的）：中空板＝看得見、筆刷＝整支筆（開站、換頁、定時隨機換一支）、錯位 1.5、深淺 100%、
+ * 濃度＝bg.css 畫布的 opacity；光的顏色：白天＝粉彩，夜晚＝粉 #f4b3c6 一種光（2026-12-02 起；原本夜晚隨機抽「原來的光」或「粉彩」）。
  * main.js 開機叫一次（BG 開關）；畫布在 <main> 外面＝換頁不重來。減少動態、強制色彩＝不放（列印 bg.css 藏）
  */
 import { SHADERS } from './bg-shaders.js';
@@ -467,7 +467,8 @@ export function initBg() {
   }
 
   // ═══ WebGL：光跡（Buffer A，自己接自己）＋畫面 ═══
-  const gl = view.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' });
+  // alpha: true＝重配（改大小）清空的那一幀是透明的、不是黑的（畫面的 shader 自己都寫 alpha 1＝畫出來一樣）。跟不上降解析度是在這一幀畫完才重配＝清空的直接畫出去
+  const gl = view.getContext('webgl2', { alpha: true, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' });
   // ── 網站自己的（試驗場沒有）──
   if (!gl) { view.remove(); return; }   // 開不了 WebGL 2＝不放背景
   // 光跡要存小數（每一幀只淡一點點，8 位元存不住）
@@ -570,6 +571,7 @@ void main() {
   // 光的顏色（uTint／uPal）：user 2026-11-26——白天的版本像水墨，要一組比較輕、比較有活力、夜晚也能用的配色；「原來的光」要留著、不能動。
   // 一組五個顏色，鋪成整片慢慢漂的漸層（shader 的 paletteAt）。顏色的條件：白紙上夠鮮明、暗底上也亮＝中間偏亮、飽和的顏色，不用粉彩（白紙上會看不到）
   const SHARED = '五個淡色排成一條很長的漸層：同一個時間整個畫面只有相鄰的一兩個顏色，隨時間慢慢輪到下一個（大約 8 秒一個顏色）。最濃就是那個顏色本身：夜晚不燒成白，白天不變黑。深淺＝顏色離白多遠，越小越淡。';
+  const ONE = '一個顏色的光，不跟別的顏色混。最濃的地方就是色票的顏色；光越少越透，透出後面的底色。濃度 100 才是色票本來的顏色（70＝混了三成的底色）。';
   const PALS = [
     { id: 'orig', name: '原來的光', say: '代碼自己的光，沒有動。夜晚是藍白的光；白天是整張反過來，藍黑的墨。' },
     // user 2026-11-26：先給的三組（糖果、晨光、海風：高飽和）「都太像蘋果了，需要一個飽和度沒那麽高的，更 pastel 一點的」→ 換掉。
@@ -577,12 +579,18 @@ void main() {
     // 同一天：「顔色應該是淡淡的那種，不是渾濁的」→ 霧（摻灰的）拿掉；粉彩改成乾淨的淡色＝純色只加白、不加灰（最亮的那一個色頻是滿的）、
     // 照色相的順序排（相鄰兩色混起來不經過灰）。渾濁的其他來源在 shader 的 + COLOR 那幾段
     { id: 'pastel', name: '粉彩', colors: ['#ffbdcd', '#ffd4b8', '#c7ffe1', '#bcdcff', '#d9c4ff'], say: SHARED },   // 綠比別的顏色搶眼＝薄荷再淡一點
+    // 夜晚的四種光（user 2026-12-02：「f26b2a、f4b3c6、f3d98a、f5d10e 在dark mode的色票改成上面的，是四種光，不是組合的色票」）：one＝一個顏色一種光、不混在一起（uTint 2）。
+    // 夜晚的底是藍的：光用加的（screen）疊上去，橙色會變成藕色、黃色變成卡其 → 這四種是直接蓋在頁面上（shader 的 + ONE：沒有光的地方畫布是透明的），最濃＝色票的顏色
+    { id: 'pink', name: '粉', colors: ['#f4b3c6'], one: true, say: ONE },
   ];
-  for (const p of PALS) if (p.colors) p.flat = new Float32Array(p.colors.flatMap((h) => hex2rgb(h).map((v) => v / 255)));
+  const NIGHT = PALS.find((p) => p.id === 'pink');   // 夜晚用的那一種（user 2026-12-02 比完上面幾種：「決定了，就用粉色好了」；之前是這幾種裡抽一種）
+  // uPal 有五格：不到五個顏色就輪著填（一個＝五格都是它；兩個＝甲乙甲乙甲，頭尾同色＝繞一圈接得起來）
+  for (const p of PALS) if (p.colors) p.flat = new Float32Array(Array.from({ length: 5 }, (_, i) => p.colors[i % p.colors.length]).flatMap((h) => hex2rgb(h).map((v) => v / 255)));
   // bend（uBend）＝錯位：每塊板條把 (1 + bend) 倍自己寬的畫面擠進來，光在板條的邊上就接不起來。代碼原樣是 0——它的位移在邊上剛好是 0，線是連的
   // 網站用的設定（user 2026-11-26：「選用看得見的版本，濃度是70%，深淺100%…筆刷用整隻筆，其他的參數保留預設，錯位改成1.5」）：
-  // 中空板看得見、整支筆（預設那支＝炭筆）、錯位 1.5；濃度 70% 是畫布的 opacity（bg.css）；配色照白天／夜晚換（showMode）
-  let look = LOOKS[2], mode = MODES[2], bend = 1.5, pal = PALS[1];
+  // 中空板看得見、整支筆、錯位 1.5；濃度是畫布的 opacity（bg.css：白天 80%、夜晚 100%）；配色照白天／夜晚換（showMode）；
+  // paned false＝夜晚沒有玻璃板＝沒有光的板子跟底色一樣（user 2026-12-02：「夜晚則是用看得見，且沒有玻璃板」；同一天稍早我先設成留 0.5）。glass＝有的時候留幾成（試驗場的拉桿）
+  let look = LOOKS[2], mode = MODES[2], bend = 1.5, pal = PALS[1], paned = false, glass = 0.5;
   let depth = 1;   // 配色的深淺（uDepth）：1＝色票上的樣子
 
   // ═══ 每一幀 ═══
@@ -750,8 +758,8 @@ void main() {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, w, h); gl.useProgram(I.prog);
     gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, haze.t); gl.uniform1i(I.u('uSoft'), 2);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, bufs[flip].t); gl.uniform1i(I.u('uBufferA'), 0); gl.uniform1i(I.u('uChannel0'), 0);
-    gl.uniform2f(I.u('uResolution'), w, h); gl.uniform1f(I.u('uTime'), time); gl.uniform1f(I.u('uLook'), look.u); gl.uniform1f(I.u('uBend'), bend);
-    gl.uniform1f(I.u('uTint'), pal.flat ? 1 : 0); gl.uniform1f(I.u('uDay'), pal.flat && isDay() ? 1 : 0); if (pal.flat) gl.uniform3fv(I.u('uPal[0]'), pal.flat); gl.uniform1f(I.u('uDepth'), depth);
+    gl.uniform2f(I.u('uResolution'), w, h); gl.uniform1f(I.u('uTime'), time); gl.uniform1f(I.u('uLook'), look.u); gl.uniform1f(I.u('uBend'), bend); gl.uniform1f(I.u('uGlass'), paned ? glass : 0);
+    gl.uniform1f(I.u('uTint'), pal.one ? 2 : pal.flat ? 1 : 0); gl.uniform1f(I.u('uDay'), pal.flat && isDay() ? 1 : 0); if (pal.flat) gl.uniform3fv(I.u('uPal[0]'), pal.flat); gl.uniform1f(I.u('uDepth'), depth);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     frames++;
     if (raw < 250) {   // 更久的＝分頁切走又回來，不算
@@ -765,7 +773,7 @@ void main() {
     }
     // 光都淡完了、畫面不會再變就停（畫出邊線的那兩種樣子，邊線一直在動＝不停）；游標一動再開始。
     // 網站：放大 dialog 開著（背景是糊的）、全螢幕（看不到）也停，關了／退出全螢幕叫回來（檔尾）——重搬引擎時要留著
-    if (!hold() && !document.fullscreenElement && (look.u && !still || now - active < 9000 || drips.length)) raf = requestAnimationFrame(frame); else last = 0;
+    if (!dialog() && !document.fullscreenElement && (look.u && !still || now - active < 9000 || drips.length)) raf = requestAnimationFrame(frame); else last = 0;
   }
   const wake = () => { active = performance.now(); raf ||= requestAnimationFrame(frame); };
 
@@ -795,7 +803,10 @@ void main() {
   }, { passive: true });
   document.documentElement.addEventListener('pointerleave', (e) => { if (e.pointerType !== 'touch') leave(); });   // 觸控：捲動時 pointer 被取消也會 leave，交給 touchend
   // 點一下＝重重按一下（stamp）＋漆往下流（splash）。放大的 dialog 開著＝不畫新的，停著也不畫（hold）
-  const hold = () => !!document.querySelector('#figure-dialog[open]');
+  // 網站：進場（html.is-intro）也算——logo 演完、底列的 news 和 menu 鈕淡出來才開始畫筆刷（user 2026-12-02：「所有内容都load好之後，bg才會active（news、menu btn同時）」）；
+  // 中空板一載入就在、照常游移（同一天：「原本設定的delay，應該是只有brush，中空板我想要一開始loading就存在」＝進場時畫面照畫，frame 結尾只看 dialog）
+  const dialog = () => !!document.querySelector('#figure-dialog[open]');
+  const hold = () => document.documentElement.classList.contains('is-intro') || dialog();
   // 停著的（frame 結尾：dialog 開著、全螢幕）關了／退出全螢幕再叫起來。close 不冒泡 → capture
   document.addEventListener('close', wake, true);
   document.addEventListener('fullscreenchange', wake);
@@ -818,30 +829,29 @@ void main() {
   addEventListener('touchcancel', () => { tap = null; leave(); }, { passive: true });
 
   // ── 網站自己的（試驗場沒有）──
-  // 白天／夜晚＝網站的 <html data-theme="dark">（預設淺色、不跟系統設定）。配色（user 2026-11-26：「如果是切換成黑色模式的話，會隨機抽到原來的光或者是粉彩，
-  // 但白天只有粉彩」）：白天＝粉彩；每次換成夜晚（含開頁就是夜晚）抽一次＝原來的光或粉彩。「原來的光」的白天是試驗頁套在畫布上的濾鏡——網站白天不會用到它
+  // 白天／夜晚＝網站的 <html data-theme="dark">（預設淺色、不跟系統設定）。配色：白天＝粉彩；夜晚＝粉 #f4b3c6 一種光（NIGHT）
+  // （user 2026-12-02：先給了四個顏色「是四種光，不是組合的色票」、再加一個，在試驗場比完——含兩個顏色放一個色票的——「決定了，就用粉色好了」；
+  // 同一天更早是只有原來的光，11-26 起是原來的光或粉彩抽一種）。這一種是直接蓋在頁面上的（shader 的 + ONE：畫布沒有光的地方是透明的；bg.css 夜晚不混色、濃度 100%）
   const root = document.documentElement, isDay = () => root.dataset.theme !== 'dark';
-  // 只有 user 切 mode 才重抽（user 2026-11-26：「只有切換mode的時候才會隨機分配顔色」）：看存的那個（chrome.js toggleTheme 先寫 sessionStorage 才換 data-theme）；
-  // 作品頁、放影片關燈這種頁面自己變暗的＝沿用上次抽到的夜晚配色，不重抽
-  let night = null, saved = null, nightPal;
-  const showMode = () => {
-    let s = ''; try { s = sessionStorage.getItem('scaid:theme') || ''; } catch {}   // chrome.js THEME_KEY（2026-11-27 起記在 sessionStorage）
-    if (s !== saved) { saved = s; nightPal = PALS[Math.random() < 0.5 ? 0 : 1]; }
-    const n = !isDay(); if (n === night) return; night = n; pal = n ? nightPal : PALS[1]; wake();
-  };
+  let night = null;
+  const showMode = () => { const n = !isDay(); if (n === night) return; night = n; pal = n ? NIGHT : PALS[1]; wake(); };
   new MutationObserver(showMode).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
   showMode();
   // 換頁、每 8 秒（PEN_MS；user 2026-11-28，原本 15 → 10 → 5 秒）＝隨機換一支筆（user 2026-11-26：「背景換頁面的時候，會隨機切換不同的筆刷」「隔大概15s就換下一個brush」）：
-  // 不抽到同一支、不抽清單上不列的（OFF）；開站照預設的炭筆；換頁從頭計時。網站自己的介面（同 showMode），重搬引擎時要留著
+  // 不抽到同一支、不抽清單上不列的（OFF）；換頁從頭計時。網站自己的介面（同 showMode），重搬引擎時要留著
   // 粗細（user 同一天：「brush的粗細也幫我做random，在一個range裏面」）＝那支筆設定的粗細 × SIZE 之間（等比地抽、不超過那支筆的 max），換筆時抽
   // 水彩、噴漆最多 1.2 倍（Edge 比過 1／1.2／1.6）：水彩的雲紋跟著粗細放大＝邊上的鋸齒變大顆；噴漆 1.6 倍糊成一大團、霧點看不到。
   // 其他筆放大不會更顆粒：紙紋是固定的大小、刷毛跟著變多根（炭筆、蠟筆那顆印放大只是軟一點）
   // 本來就細的筆（鉛筆 3.5、鋼筆 5、白板筆 10px）最細＝原本設定的粗細、不縮（user 2026-11-27：「原本就比較細的筆觸，我想最細就是我們一開始設定的base」）
   const PENS = BR.map((b) => b.id).filter((id) => !OFF.has(id)), PEN_MS = 8000, SIZE = [0.5, 1.6], TOP = { watercolor: 1.2, spray: 1.2 }, LOW = { pencil: 1, fountain: 1, marker: 1 };
   const BASE = Object.fromEntries(PENS.map((id) => [id, cfgs[id].size]));
-  let penTimer = setTimeout(nextPen, PEN_MS);
+  // 開站也抽、一輪＝其他每支各一次、順序洗亂，抽完再洗下一輪（user 2026-12-02：「brush的切換順序似乎是固定的，不隨機」——原本開站一律炭筆＝每次重新整理都從同一支開始，
+  // 之後每次從其他支裡抽、會 A B A B 地來回）
+  let penTimer = 0, deck = [];
+  nextPen();
   function nextPen(cut) {
-    const pool = PENS.filter((id) => id !== cur); cur = pool[(Math.random() * pool.length) | 0];
+    if (!deck.length) { deck = PENS.filter((id) => id !== cur); for (let i = deck.length; i > 1;) { const j = (Math.random() * i--) | 0; [deck[i], deck[j]] = [deck[j], deck[i]]; } }
+    cur = deck.pop();
     const lo = LOW[cur] ?? SIZE[0], hi = TOP[cur] ?? SIZE[1];
     cfgs[cur].size = Math.min(BY[cur].max, BASE[cur] * lo * (hi / lo) ** Math.random());
     if (cut) S = null;   // 換頁：下一筆就用新的。定時換的不切斷正在畫的那一筆＝停一下、重新沾的時候才換（draw 開頭）
@@ -849,6 +859,18 @@ void main() {
   }
   new MutationObserver(([m]) => { if (m.oldValue !== document.body.dataset.page) { nextPen(true); if (canUp) up(); } })   // 同一頁只換 hash＝不算；換頁＝解析度要升回去的好時機（上面 canUp）
     .observe(document.body, { attributes: true, attributeFilter: ['data-page'], attributeOldValue: true });
-  new ResizeObserver(() => fit()).observe(view);
+  // ── 網站自己的（試驗場沒有）──
+  // 畫布的框變了＝重配（fit：整張清空、光跡重來）。user 2026-12-01：LINE 的內建瀏覽器上下捲「這個頁面會突然關燈一下」——app 內建的瀏覽器，工具列跟著捲動收放＝
+  // 整個網頁視窗一幀一幀變高變矮（Safari 不會：lvh 是固定的），每一幀都重配；ResizeObserver 又排在這一幀的 rAF 後面＝清空的畫布直接畫出去。
+  // 同寬只是矮一點（工具列出來；SHRINK＝矮不到四分之一）＝不動：畫布照舊、底下那截切掉（bg.css object-fit）；其他（變高、寬變了、矮很多）＝停了 200ms 才重配一次，
+  // 在 timer 裡做＝下一幀的 rAF 先畫才出去
+  const SHRINK = 0.75;
+  let fitTimer = 0;
+  new ResizeObserver(() => {
+    const r = view.getBoundingClientRect(), w = Math.round(r.width), h = Math.round(r.height);
+    clearTimeout(fitTimer);
+    if (w === W && h <= H && h > H * SHRINK) return;
+    fitTimer = setTimeout(fit, 200);
+  }).observe(view);
   fit();
 }

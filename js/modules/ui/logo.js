@@ -3,7 +3,7 @@
  * logo＝兩個骨牌夾一段「stroke 區」。stroke 區有三種內容，彼此之間都經過「一條實心的帶」，變化一律從正中往兩邊——
  *   stroke        一根根直條（.logo-bars）：根數與位置照文字長度算（bars()）
  *   系名（文字）   三行字（.logo-text＝images/Logo Text.svg）：帶要先往下長到三行高、右骨牌跟著降到最後一行
- *   object 的名字  一行字（.logo-word）
+ *   object 的名字  英文版一行；中文版英文在上、中文在下（.logo-word，fill；兩行剛好一個骨牌高）
  *   換內容        stroke 從中間併成帶／文字被黑從兩邊蓋回來 →（長度不同：帶換長度、骨牌跟著移）→ 帶從中間切成 stroke／打開露出文字
  *   進場          兩個骨牌貼在一起 → 拉開成帶 → 切成 stroke
  * 流程（同日）：
@@ -27,14 +27,14 @@ const ease = (/** @type {number} */ t) => t < .5 ? 2 * t * t : 1 - (-2 * t + 2) 
 const pause = (/** @type {number} */ ms) => new Promise(r => setTimeout(r, ms));
 const lerp = (/** @type {number} */ a, /** @type {number} */ b, /** @type {number} */ t) => a + (b - a) * t;
 
-/** @typedef {{ kind: 'dept' | 'obj', text: string, zh: boolean, L: number, mode: 'stroke' | 'text' }} Look  stroke 區現在的樣子（L＝長度，viewBox 單位） */
+/** @typedef {{ kind: 'dept' | 'obj', text: string, en: string, zh: boolean, L: number, mode: 'stroke' | 'text' }} Look  stroke 區現在的樣子（L＝長度，viewBox 單位；en＝中文版排在中文上面的英文名） */
 
 const root = document.documentElement;
 /** @type {HTMLElement | null} */ let el = null;
 /** @type {{ text: HTMLElement, word: HTMLElement, ruler: HTMLElement, bars: HTMLElement[], band: HTMLElement[], blocks: HTMLElement[] }} */ let parts;
 let VW = 0, VH = 0, SH = 0, DEPT = 0;          // 文字版 viewBox 的寬、高；stroke 的高；系名的長度
 /** @type {Look | null} */ let shown = null;   // 現在畫面上的樣子
-/** @type {{ text: string, zh: boolean, reveal: boolean } | null} */ let obj = null;   // 右圖的 object（object.js 回報；null＝現在沒有）
+/** @type {{ text: string, en: string, zh: boolean, reveal: boolean } | null} */ let obj = null;   // 右圖的 object（object.js 回報；null＝現在沒有）
 /** @type {'stroke' | 'text'} */ let homeMode = 'stroke';
 /** @type {Promise<void> | null} */ let busy = null;
 let again = false;   // 演的途中又被叫：演完再對一次（settle）
@@ -58,19 +58,28 @@ function bars(/** @type {number} */ L) {
   for (let i = n; i >= 0; i--) out.push(L - 1 - out[i]);
   return out;
 }
+// object 的名字放進 .logo-word：英文版＝英文一行；中文版＝英文在上、中文在下，同系名那張圖（user 2026-12-02：「這個應該是上下排列，跟logo一樣…英中之間的gap」；
+// 同一天稍早是中文＋英文排一行）。兩行剛好塞進一個骨牌高（chrome.css .logo-word.is-two）＝帶不用往下長、右骨牌不用降。長度＝比較長的那一行（.logo-ruler 的寬）
+function fill(/** @type {HTMLElement} */ node, /** @type {string} */ text, /** @type {string} */ en, /** @type {boolean} */ zh) {
+  const two = zh && !!en;
+  if (node.textContent === (two ? en : '') + text && node.classList.contains('is-two') === two) return;
+  node.classList.toggle('is-two', two);
+  const line = (/** @type {string} */ s, cls = '') => { const n = document.createElement('span'); n.textContent = s; n.className = cls; return n; };
+  node.replaceChildren(...(two ? [line(en), line(text, 'is-zh')] : [line(text, zh ? 'is-zh' : '')]));
+}
 // object 的名字用 logo 的字排出來多長（viewBox 單位）
-function measure(/** @type {string} */ text, /** @type {boolean} */ zh) {
-  const key = (zh ? 'zh:' : 'en:') + text, u = el ? el.offsetWidth / VW : 0;
-  if (!widths.has(key) && u) { parts.ruler.textContent = text; parts.ruler.classList.toggle('is-zh', zh); widths.set(key, parts.ruler.offsetWidth / u); }
+function measure(/** @type {string} */ text, /** @type {string} */ en, /** @type {boolean} */ zh) {
+  const key = zh ? 'zh:' + text + ' ' + en : 'en:' + text, u = el ? el.offsetWidth / VW : 0;
+  if (!widths.has(key) && u) { fill(parts.ruler, text, en, zh); widths.set(key, parts.ruler.offsetWidth / u); }
   return widths.get(key) ?? DEPT;
 }
 /** 現在該是什麼樣子 @returns {Look} */
 function want() {
   if (shown && root.classList.contains('logo-moving')) return shown;   // 首頁 → 內頁上移的途中：原樣不變（router.js）
   // 首頁動態展開著＝停在 stroke（user 2026-11-24：「在 news 打開的時候，logo 不需要改變，保持 stroke 的版本」——三行字的版本在手機會壓到清單第一則）
-  if (atHome()) return { kind: 'dept', text: '', zh: false, L: DEPT, mode: root.classList.contains('news-open') ? 'stroke' : still() ? 'text' : homeMode };
-  if (obj) return { kind: 'obj', text: obj.text, zh: obj.zh, L: measure(obj.text, obj.zh), mode: obj.reveal ? 'text' : 'stroke' };
-  return { kind: 'dept', text: '', zh: false, L: DEPT, mode: 'stroke' };
+  if (atHome()) return { kind: 'dept', text: '', en: '', zh: false, L: DEPT, mode: root.classList.contains('news-open') ? 'stroke' : still() ? 'text' : homeMode };
+  if (obj) return { kind: 'obj', text: obj.text, en: obj.en, zh: obj.zh, L: measure(obj.text, obj.en, obj.zh), mode: obj.reveal ? 'text' : 'stroke' };
+  return { kind: 'dept', text: '', en: '', zh: false, L: DEPT, mode: 'stroke' };
 }
 const same = (/** @type {Look | null} */ a, /** @type {Look} */ b) => !!a && a.kind === b.kind && a.text === b.text && a.mode === b.mode && Math.abs(a.L - b.L) < .01;
 
@@ -88,7 +97,7 @@ function draw(/** @type {Look} */ a, /** @type {Look} */ b = a, type = '', e = 0
   set(parts.blocks[0], { x: xl, y: 0 }); set(parts.blocks[1], { x: xr, y: (VH - SH) * tall });
   parts.text.style.opacity = text && dept ? '1' : '0';
   parts.word.style.opacity = text && !dept ? '1' : '0';
-  if (text && !dept) { if (parts.word.textContent !== c.text) parts.word.textContent = c.text; parts.word.classList.toggle('is-zh', c.zh); set(parts.word, { x: xl + BLOCK + GAP }); }
+  if (text && !dept) { fill(parts.word, c.text, c.en, c.zh); set(parts.word, { x: xl + BLOCK + GAP }); }
   const strokes = !text && type !== 'resize' && type !== 'tall' && type !== 'short';                    // 帶蓋滿的那幾段不用畫 stroke
   const at = strokes ? bars(c.L / STROKE) : [];
   const h = SH + (VH - SH) * tall, w = span * side * .505;                                              // 多 0.5%／0.5 單位：兩塊在正中、帶跟骨牌之間不留細縫
@@ -170,7 +179,7 @@ export function initLogo() {
   // 手機／桌面兩套 logo 圖（寬不同）、英文版文字版的高只到英文最後一行（variables.css）：換版型、換語言＝重讀尺寸，直接畫到位
   // （換語言本身是整個畫面 fade 過去，chrome.js fadeSwap；lang.js 改 <html lang>）
   const refit = () => { geometry(); widths.clear(); if (shown) { shown = want(); draw(shown); } };
-  matchMedia('(min-width: 768px)').addEventListener('change', refit);
+  matchMedia('(min-width: 768px), (orientation: landscape) and (max-height: 500px) and (hover: none)').addEventListener('change', refit);   // ＝tailwind.config.js screens.md：寬的那張 logo（橫向手機也是）
   // 只認真的換了語言：lang.js 每一頁都會重設一次（同一個值也算一筆異動）＝換頁時正在演的會被硬切
   new MutationObserver((ms) => { if (ms.some(m => m.oldValue !== root.lang)) refit(); }).observe(root, { attributes: true, attributeFilter: ['lang'], attributeOldValue: true });
   // 首頁動態展開／收起（chrome.js setNews 掛 html.news-open）：展開＝變回 stroke、收起＝接著來回（want）
@@ -216,7 +225,7 @@ export function logoPage() {
   settle();
 }
 
-/** 右圖的 object 變了／露出名字／看不到了（object.js） @param {{ text: string, zh: boolean, reveal: boolean } | null} next */
+/** 右圖的 object 變了／露出名字／看不到了（object.js） @param {{ text: string, en: string, zh: boolean, reveal: boolean } | null} next */
 export function logoObject(next) {
   obj = next;
   if (el && shown) settle();

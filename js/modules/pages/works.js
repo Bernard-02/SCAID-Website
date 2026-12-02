@@ -134,6 +134,10 @@ export function initWorks() {
   if (!root || !list) return Promise.resolve();
   const works = () => /** @type {HTMLElement[]} */ ([...list.querySelectorAll('.work')]);
   let active = 0;
+  // 手機（<768）只有總覽、沒有切換鈕（user 2026-12-02：「我想要作品在手機上，就是只有pinnterest的模式，沒有影院的，所以也不需要有切換的btn」；works.css 藏鈕）。
+  // 版面縮到手機（轉向、拉窄）＝跟著換成總覽；變寬＝留著現在的（鈕出來了，要切自己切）
+  const phone = matchMedia('(max-width: 767px) and (min-height: 501px), (max-width: 767px) and (orientation: portrait), (max-width: 767px) and (hover: hover)');   // ＝tailwind.config.js screens.upright＝works.css 藏鈕的那條：只有直式手機；橫向手機有放映、有切換鈕（user 2026-12-02：「這個可以加回slideshow的版本」）
+  if (phone.matches) root.dataset.mode = 'bento';
 
   /** 總覽＝照閱讀順序的 masonry（user 2026-11-23：放映的第 8 個＝總覽的第 8 個）：一個一個由左到右放進最矮的那一欄。
    *  欄數、欄距照 CSS（works.css --cols、column-gap）；每個都撐滿一欄寬（user 2026-11-23：小圖也拉滿格子，原本照原本大小置中）；清單的高＝最高那一欄 */
@@ -160,7 +164,7 @@ export function initWorks() {
     const ws = works(), n = ws.length, half = Math.floor(n / 2);
     const H = list.clientHeight, gap = parseFloat(getComputedStyle(list).columnGap) || 0;
     // 最寬多寬（同 works.css --work-max）：PC＝內文 6 欄（.works 本身的寬；舞台拉到整個畫面寬，user 2026-11-24）、手機＝舞台的 72%
-    const maxW = matchMedia('(min-width: 768px)').matches ? root.clientWidth : 0.72 * list.clientWidth;
+    const maxW = matchMedia('(min-width: 768px), (orientation: landscape) and (max-height: 500px) and (hover: none)').matches ? root.clientWidth : 0.72 * list.clientWidth;   // ＝tailwind.config.js screens.md（works.css --work-max 那條）
     const rowH = Math.min(H, maxW * 9 / 16);
     const size = (/** @type {HTMLElement} */ w) => rowH * (Number(w.style.getPropertyValue('--w')) || 1600) / (Number(w.style.getPropertyValue('--h')) || 900);
     const at = new Map(), jump = [];
@@ -257,6 +261,9 @@ export function initWorks() {
     }, prefersReducedMotion() ? 0 : DUR.fade * 1000);
   };
   registerPageCleanup(() => clearTimeout(switching));
+  const toPhone = () => { if (phone.matches) setMode('bento'); };
+  phone.addEventListener('change', toPhone);
+  registerPageCleanup(() => phone.removeEventListener('change', toPhone));
 
   // 手機（觸控）的放映：手指左右拖＝作品跟著走（清單上的 --drag 加進每個作品的 left；框跟兩側的漸層不動），
   // 放開時拖得夠遠（舞台寬的 15%）＝換上一個／下一個，不然彈回來（user 2026-11-24：「手機上的作品應該要可以 drag 來拖動，但 pc 不需要」）。

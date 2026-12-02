@@ -22,3 +22,6 @@ scripts/_*
 
 # 設計原始檔（ai；icon 由 scripts/build-icons.cjs 抽出來，原始檔不進 repo）
 docs/*.ai
+
+# DM（印刷用的宣傳單：HTML 版面、輸出的 PDF／PNG、素材）整個資料夾不進 repo（user 2026-12-02：「dm不需要push上去」）
+docs/dm/

@@ -21,6 +21,7 @@ from pathlib import Path
 from fontTools.pens.boundsPen import BoundsPen
 from fontTools.ttLib import TTFont
 from fontTools.varLib import instancer
+from fontTools.otlLib.builder import buildStatTable
 
 # 往下移多少（em）：中文字筆畫底在基準線下面約 0.062（Regular），user 2026-11-25 先要對齊那條（0.063）、同一天看了說「英文的baseline要再往上一點點，視覺上才會對齊」
 # ＝少移一點：中文的底多半是一橫、看起來比實際的外框高，英數的底停在它上面一點才像對齊（0.045 → 2026-11-26「再高一點」0.03）
@@ -40,8 +41,11 @@ for src in sorted(SRC.glob('*.woff2')):
     axis = font['fvar'].axes[0]
     axis.minValue, axis.defaultValue, axis.maxValue = CSS
     font['fvar'].instances = []             # 具名的字重（Light、Regular…）刻度對不上了，瀏覽器也用不到
-    if 'STAT' in font:
-        del font['STAT']
+    # STAT 不能刪、要照新的刻度重建（user 2026-12-02：「手機上的中文裏的英文，看起來都比較細」「有些title是要比較粗的，但都沒有加粗」）：
+    # Apple 的 WebKit（iOS 上所有瀏覽器、Mac 的 Safari）看字檔有沒有 STAT 決定怎麼讀字重軸——沒有＝當成舊的 TrueType GX 字型，
+    # CSS 字重先換算成 (w + 109.3) / 523.7（≈0.8～1.6）才給軸＝全部夾到最小值 150＝每個字重都畫最細的。11-25～12-02 刪掉的就是這個
+    buildStatTable(font, [{'tag': 'wght', 'name': 'Weight', 'values': [
+        {'value': 300, 'name': 'Regular'}, {'value': 480, 'name': 'Medium'}, {'value': 700, 'name': 'Bold'}]}])
     dy = -round(SHIFT_EM / SIZE_ADJUST * font['head'].unitsPerEm)
     glyf = font['glyf']
     for name in glyf.keys():
@@ -68,4 +72,5 @@ for src in sorted(SRC.glob('*.woff2')):
             return pen.bounds[2] - pen.bounds[0]
         for css, real in WEIGHTS.items():
             assert abs(dot(out, css) - dot(src, real)) <= 1, f'{src.name}：CSS {css} 應該畫成 {real}，句點寬 {dot(out, css)} vs {dot(src, real)}'
+    assert 'STAT' in TTFont(out), f'{src.name}：沒有 STAT＝Apple 的 WebKit 會把每個字重都畫成最細的（見上）'
     print(f"{src.name}: dy {dy} → ?v={hashlib.sha1(out.read_bytes()).hexdigest()[:8]}")

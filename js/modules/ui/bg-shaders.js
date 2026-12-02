@@ -16,11 +16,16 @@ uniform float uLook;
 // + BEND: how far the light is thrown out of line at a board's edges. 0 = as written. See getOpticalLight().
 uniform float uBend;
 
+// + GLASS: how much of a board shows at night where there is no light on it. 1 = as it was, 0 = none. See "+ REST".
+uniform float uGlass;
+
 // + SOFT: the trail, blurred (a quarter-size copy made every frame). See softTrail().
 uniform sampler2D uSoft;
 
 // + COLOR: a palette for the light. uTint 0 = the light exactly as written: none of this runs.
 // uTint 1 = the light takes its colour from a palette of five (uPal); uDay 1 = on white paper.
+// uTint 2 = one light laid over the page, its colours exactly as given: one colour (the same in
+// all five places of uPal), or two that drift into each other. See "+ ONE".
 // See the end of main().
 uniform float uTint;
 uniform float uDay;
@@ -28,8 +33,8 @@ uniform vec3 uPal[5];
 // + COLOR: how far the colours are from white. 1 = as the palette has them, less = paler.
 uniform float uDepth;
 
-// + COLOR: the paper of the day version.
-const vec3 PAPER = vec3(0.985, 0.985, 0.975);
+// + COLOR: the paper of the day version. Pure white (user 2026-11-29: “應該是要乾净的純白吧？”; it was 0.985, 0.985, 0.975 = a faint yellow).
+const vec3 PAPER = vec3(1.0);
 
 // + COLOR: the palette's five colours laid across the canvas as one slow, drifting gradient.
 // The light takes the colour of wherever it is.
@@ -54,6 +59,14 @@ vec3 paletteAt(vec2 uv) {
         float w = max(0.0, 1.0 - d);
 
         colour += uPal[j] * (w * w * (3.0 - 2.0 * w));
+    }
+
+    // + ONE: a light laid over the page keeps its colours exactly as given: not scaled up as
+    // below (that turns #5ccbb9 into #73ffe8), and no uDepth. One colour in all five places is
+    // that colour everywhere; two (user 2026-12-02: “粉跟青綠在一個色票裏面呢”) drift into
+    // each other.
+    if (uTint > 1.5) {
+        return colour;
     }
 
     // Keep it a clean tint. Halfway between two colours a plain mix goes grey (pink + mint = grey,
@@ -435,8 +448,16 @@ void main() {
         gl_FragCoord.x < 1.0 &&
         gl_FragCoord.y < 1.0
     ) {
+        // + ONE: one light at night is laid over the page and the canvas is clear where there
+        // is no light (see the end of main): this pixel is clear too.
+        if (uTint > 1.5 && uDay < 0.5) {
+            gl_FragColor = vec4(0.0);
+            return;
+        }
+
         // + COLOR: "mix(..., PAPER, uTint * uDay)" so the pixel is paper in the day palette version.
-        gl_FragColor = vec4(mix(background, PAPER, uTint * uDay), 1.0);
+        // (+ ONE: min(), uTint can be 2.)
+        gl_FragColor = vec4(mix(background, PAPER, min(uTint, 1.0) * uDay), 1.0);
         return;
     }
 
@@ -583,7 +604,22 @@ void main() {
     // + COLOR: with a palette picked, recolour everything the light added to the background.
     // With uTint 0 this block does not run and the light is exactly as written above.
     if (uTint > 0.5) {
-        vec3 lit = max(finalColor - background, vec3(0.0));
+        // + REST: a board with no light on it is not quite the background. getOpticalLight()
+        // starts from the background colour again, so "finalColor - background" is
+        // (0.004, 0.007, 0.014) * edgeEnergy on a board, and the palette turned that into a
+        // pale tint over the whole board. On a black night it could not be seen; on the blue
+        // night background every board was a lighter band from top to bottom (user 2026-12-02:
+        // “夜晚的中空板看起來比較明顯，應該是要再讓中空板更暗一點”). Taken out here, so a board
+        // with no light on it is the background. The gaps of the visible board have none of
+        // it (there finalColor = opticalColor). With uTint 0 nothing changes.
+        vec3 rest = (uLook > 1.5 && opticalMask < 0.5) ? vec3(0.0) : background * edgeEnergy;
+
+        // + GLASS: at night, leave uGlass of it in (user 2026-12-02: “這個玻璃能保留，但是盡量
+        // 不要那麽明顯嗎？”): the pane is still there, brightest at its rims (edgeEnergy), only
+        // fainter. By day all of it comes out: the paper stays pure white.
+        rest *= 1.0 - uGlass * (1.0 - uDay);
+
+        vec3 lit = max(finalColor - background - rest, vec3(0.0));
 
         vec3 tint = paletteAt(uv);
 
@@ -601,6 +637,18 @@ void main() {
                 tint,
                 clamp(amount * 2.0, 0.0, 1.0)
             );
+        } else if (uTint > 1.5) {
+            // + ONE: one light of one colour, at night (user 2026-12-02: “是四種光，不是組合的
+            // 色票”). The night page is a blue. Adding the light to it, as the branch below does
+            // (the canvas is blended onto the page with "screen"), cannot show the colour: over
+            // blue an orange comes out mauve, a yellow khaki. So this light is laid over the
+            // page instead: the pixel is the colour itself and its alpha is how much light is
+            // there (premultiplied). Where there is no light the canvas is clear, and the page
+            // shows through as it is. At full strength it IS the colour.
+            float a = clamp(amount * 1.5, 0.0, 1.0);
+
+            gl_FragColor = vec4(tint * a, a);
+            return;
         } else {
             // Night: the light in the palette colour. At full strength it IS the palette colour;
             // no burning to white (a pale colour is mostly white already).
@@ -638,7 +686,8 @@ uniform float uDrag;
 // --------------------------------------------------
 
 const float WIND_DURATION = 0.90;
-const float LIGHT_DECAY = 0.85;
+// + LONGER: was 0.85 (user 2026-12-02: “brush留在畫面上的痕跡可以再久一點”) = a mark stays about 1.5x as long.
+const float LIGHT_DECAY = 0.55;
 
 // Residual fragment cleanup
 const float TRAIL_CUTOFF = 0.008;

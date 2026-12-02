@@ -267,7 +267,7 @@ user：「QA這一頁可以拿掉了，包含後臺」＝前台的頁、選單�
 ## about（關於段落）＋ about_page（關於Hero）、donate（捐款段落）＋ donate_page（捐款Hero）— 資料夾「關於」「捐款」
 
 一頁一筆（user 2026-11-22，照 SCCD）。**頁名不在這裡**＝介面文字 `nav.<slug>`。
-**導言（後台叫 Hero）每一頁自己一個單例**（user 2026-11-25：「後臺我想要每個頁面的hero文字都分開，不要混在一起」）：`<頁>_page`「○○Hero」只有 `lead_zh`／`lead_en`，跟那一頁的其他內容收在同一個資料夾——師資、合作企業本來就是；關於、捐款原本導言跟段落寫在同一個單例，同一天拆成 `about_page`／`donate_page`（資料搬過去、`about`／`donate` 的 `lead_*` 刪了），原本的單例改叫「關於段落」「捐款段落」、只剩 `sections`。**2026-11-27 起課程、動態、紀錄、規章與政策也有**（user：「除了作品、news、contact，其他都需要」）：`curriculum_page`／`activities_page`／`records_page`／`regulations_page`，各跟那一頁原本的集合收進同名的資料夾（課程＝`courses`、動態＝`activities`、紀錄＝`records`、規章與政策＝`regulations`）。沒有 Hero 的只剩作品、首頁、聯絡。前台：HTML 放了 `.page-lead` 的頁就去抓 `<route 名>_page`（`cms-pages.js loadPage`）；沒填＝那段收掉。
+**導言（後台叫 Hero）每一頁自己一個單例**（user 2026-11-25：「後臺我想要每個頁面的hero文字都分開，不要混在一起」）：`<頁>_page`「○○Hero」只有 `lead_zh`／`lead_en`，跟那一頁的其他內容收在同一個資料夾——師資、合作企業本來就是；關於、捐款原本導言跟段落寫在同一個單例，同一天拆成 `about_page`／`donate_page`（資料搬過去、`about`／`donate` 的 `lead_*` 刪了），原本的單例改叫「關於段落」「捐款段落」、只剩 `sections`。**2026-11-27 起課程、動態、紀錄、規章與政策也有**（user：「除了作品、news、contact，其他都需要」）：`curriculum_page`／`activities_page`／`records_page`／`regulations_page`，各跟那一頁原本的集合收進同名的資料夾（課程＝`courses`、動態＝`activities`、紀錄＝`records`、規章與政策＝`regulations`）。沒有 Hero 的只剩作品、首頁、聯絡。前台：HTML 放了 `.page-lead` 的頁就去抓 `<route 名>_page`（`cms-pages.js loadPage`）；沒填＝那段收掉。**合作企業、課程的 Hero 多一格圖片** `image`（user 2026-12-02；選填、一張；關於同一天拿掉）：排在導言上面、導言在下面隔 md，寬＝內文欄、高 16rem（手機 8rem）、cover 裁切，alt＝頁名；前台只對這兩頁點名這一格（`cms-pages.js HERO_IMG`）。
 **網站地圖也有 Hero**（user 2026-11-27：「後臺幫我開一個sitemap的hero」）：`sitemap_page`「網站地圖Hero」（`lead_zh`／`lead_en`），只有這一個＝不另開資料夾、側欄排在規章與政策後面；`pages/sitemap.html` 的 h1 後面一個空的 `p.page-lead`、連結清單包成一段（導言到連結隔 3xl，沒填＝從起始線排起）。
 前台：導言（`<頁>_page`）換掉 `.page-lead`；有段落（`about`／`donate`）就整段換掉（標題 → 輪播 → 說明 → 小節 → 年表，關於、捐款一樣）——兩個各抓各的，一個抓不到另一個照換。
 **捐款＝同關於**（user 2026-11-24：「捐款頁面應該比照 about 的去調整」；原本 `donate.sections` 是 JSON 重複列、內文一整段 WYSIWYG，2026-11-24 刪掉、兩段的內文搬成「說明」）：
@@ -276,6 +276,7 @@ user：「QA這一頁可以拿掉了，包含後臺」＝前台的頁、選單�
 | 集合 | key | 類型／介面 | 內容 |
 |---|---|---|---|
 | about_page／donate_page | `lead_zh` / `lead_en` | Text／Multiline | 導言（Hero；頁標題下面那段） |
+| partners_page／curriculum_page | `image` | Image | 圖片（導言上面，選填） |
 | about／donate | `sections` | O2M → about_sections／donate_sections | 段落（在同一個表單裡新增、可拖曳排序；`*_sections` 在後台選單裡藏起來）。**段落要放輪播圖、重複列放不了檔案**，所以是子集合 |
 | about_sections | `sort`、`about` | | `about`＝所屬的那一筆 |
 | about_sections | `title_zh` / `title_en` | String | 段落標題（h2＝左側段落導覽） |

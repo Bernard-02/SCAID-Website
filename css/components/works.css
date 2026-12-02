@@ -54,7 +54,7 @@
   /* PC（md 起）：正中那個撐滿內文的 6 欄（--body-w，variables.css），兩邊的往外排、切在左右內距那條線（＝menu 鈕的左緣）＝舞台＝畫面扣兩邊內距
      （user 2026-11-24：「pc 的作品，中間的影片是拉長到 col-6 的寬度，然後左右兩邊再往外擴散」→「有點太寬了，左右兩邊的影片切到 menu btn 那邊即可」；
      總覽照舊——「grid 的不要調整」） */
-  @media (min-width: 768px) {
+  @media screen(md) {
     .works[data-mode="slideshow"] .works-items { margin-inline: calc((100% - 100vw) / 2 + var(--container-padding)); --work-max: var(--body-w); }
   }
   .works[data-mode="slideshow"] .work.is-jump { transition: none; }   /* 繞到另一頭、第一次擺：直接到位 */
@@ -77,7 +77,8 @@
      每個作品都撐滿一欄寬（--bw 掛在清單上；user 2026-11-23：「有些圖片應該是拉滿到那個格子」，原本比一欄窄的照原本大小置中）── */
   .works[data-mode="bento"] .works-items { --cols: 1; position: relative; column-gap: var(--spacing-gutter); }
   .works[data-mode="bento"] .work { position: absolute; left: var(--x, 0); top: var(--y, 0); width: var(--bw, 0); }
-  @media (min-width: 768px) {
+  /* 橫向手機＝同直式手機一欄、由上往下（user 2026-12-02：「在grid的模式下，我想要是比照直式手機的排版，由上往下排列，一個col即可」）＝3 欄只給 desk */
+  @media screen(desk) {
     .works[data-mode="bento"] .works-items { --cols: 3; }
   }
   /* 換排法（works.js setMode）：作品淡出（網站 fade）→ 換 → 淡入；位置不補間——兩套版型，補了會滿畫面亂飛 */
@@ -103,6 +104,10 @@
   .bar-works button[data-works-mode="slideshow"] [data-label="bar.works.bento"] { display: none; }
   /* 選單開著＝當內容處理（同首頁的動態）：模糊＋疊白、不吃指標（點下去落在底列本身＝只收選單，chrome.js） */
   html.menu-open body[data-page="works"] .bar-works { opacity: 0.4; filter: blur(var(--blur)); pointer-events: none; }
+  /* 手機只有總覽＝不出切換鈕（連背後的毛玻璃；user 2026-12-02：「所以也不需要有切換的btn」；works.js 手機一律 bento）。
+     ponytail: 手機版的放映規則（--work-max 72cqw 那些、works.js 的手指拖）留著：iPad（≥768、觸控）的放映還在用拖，72% 那幾條在手機上已經走不到，之後要收再收 */
+  /* 橫向手機有放映、有切換鈕（user 2026-12-02：「這個可以加回slideshow的版本」；同一天稍早我照「手機只有 pinterest」把橫向也收成只有總覽）＝只有直式手機藏 */
+  @media screen(upright) { .bar-works { display: none; } }
   /* 作品頁一律深色：深色模式鈕藏起來（user 2026-11-23；原本停用＋淡 0.3。chrome.js syncTheme 照樣掛 disabled），
      語言鈕補到它的位置；離開回到存的那種 */
   body[data-page="works"] .theme-btn { display: none; }

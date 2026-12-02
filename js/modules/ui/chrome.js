@@ -11,10 +11,55 @@ import { flash, remeasure, fogged } from './item-marquee.js';
 import { setLabel } from './lang.js';
 
 const html = document.documentElement;
-const phoneMenu = matchMedia('(max-width: 767px)');   // ＝chrome.css 手機全螢幕選單那段的斷點
+const phoneMenu = matchMedia('(max-width: 767px), (orientation: landscape) and (max-height: 500px) and (hover: none)');   // ＝tailwind.config.js screens.phone（直式＋橫向手機）＝chrome.css 手機全螢幕選單那段的斷點
 
 function setExpanded(sel, open) {
   document.querySelectorAll(sel).forEach(b => b.setAttribute('aria-expanded', String(open)));
+}
+// 底列的骨牌鈕（menu、右下角右圖）：框裡跑著佔位那排直條（page.css .bar-rect::before）；hover／鍵盤聚焦／選單開著＝抓最靠近正中的那根、拉寬到整格，
+// 離開＝縮回那根原本的位置、直條接著跑（user 2026-12-02：「hover它的時候，這個marquee會抓最靠近中間的那個stroke，並拉寬到box的寬度」）。
+// 手機右圖 dialog 裡那顆關閉鈕＝直接是整格（chrome.css），不在這裡
+const PH = [0, 2.2, 3.8, 6.9, 8.5], PH_TILE = 11;   // ＝page.css .bar-rect::before 的 --ph-mask：每根直條的左緣、一段多長（單位＝一根直條寬）；改圖樣兩邊一起改
+/** @param {Element} btn */
+const grabWanted = (btn) => (btn.classList.contains('menu-btn') && html.classList.contains('menu-open'))
+  || (!html.classList.contains('input-touch') && (btn.matches(':focus-visible') || (matchMedia('(hover: hover)').matches && btn.matches(':hover'))));
+/** @param {Element | null | undefined} btn */
+function syncGrab(btn) {
+  const rect = btn?.querySelector('.bar-rect');
+  if (!btn || !(rect instanceof HTMLElement) || btn.matches('.figure-obj-close')) return;
+  const want = grabWanted(btn), bar = /** @type {(HTMLElement & { anim?: Animation, grab?: boolean }) | null} */ (rect.querySelector('.bar-grab'));
+  // 拉到一半、縮到一半＝掉頭。方向自己記（grab），不看 playbackRate：reverse() 之後到下一幀動畫才換向、這段時間 playbackRate 還是舊的，
+  // 同一幀又叫一次（觸控點 menu 鈕收選單：click 的 setMenu＋pointerout 的下一幀）會被當成還沒掉頭、再 reverse 一次＝卡在拉寬、不跑馬燈
+  if (bar?.anim) { if (want !== bar.grab) { bar.grab = want; bar.anim.reverse(); } return; }
+  if (!want) return;
+  rect.classList.add('is-grab');   // 直條先停住（page.css），照停住的位置找那根
+  const B = rect.getBoundingClientRect().width, w = B * 20 / 45, tile = PH_TILE * w;   // 直條寬＝logo 的直條 20、格寬＝骨牌 45（＝page.css .bar-rect::before 的 --ph-w）；不用 clientWidth：捨成整數 px、直條位置會偏
+  const t = getComputedStyle(rect, '::before').transform;
+  const x0 = new DOMMatrixReadOnly(t === 'none' ? undefined : t).m41 - tile;   // ::before 從框的左邊再往左一段圖樣寬起（page.css inset）
+  let x = 0, d = Infinity;
+  for (let k = 0; k < 3; k++) for (const p of PH) { const at = x0 + (k * PH_TILE + p) * w, dd = Math.abs(at + w / 2 - B / 2); if (dd < d) { d = dd; x = at; } }
+  const g = /** @type {HTMLElement & { anim?: Animation, grab?: boolean }} */ (document.createElement('i'));
+  g.className = 'bar-grab'; g.grab = true;
+  rect.append(g);
+  const easing = getComputedStyle(html).getPropertyValue('--ease-wipe').trim() || 'ease';   // 同 hover 的帶（item-marquee.js）
+  g.anim = g.animate([{ left: `${x}px`, width: `${w}px` }, { left: '0px', width: '100%' }], { duration: prefersReducedMotion() ? 0 : DUR.fast * 1000, easing, fill: 'both' });
+  g.anim.onfinish = () => { if (!g.grab) { g.remove(); rect.classList.remove('is-grab'); } };   // 縮回去了＝拿掉、直條接著跑
+}
+// 選單捲動框兩端的淡出＋糊（chrome.css .site-menu-nav）：CSS 用 scroll-driven；不支援的瀏覽器（iPadOS／iOS 26 以前的 Safari、Firefox）照同一套算式在這裡寫那四個數
+// （user 2026-12-02：「menu的上下blur不見了，因爲ipad的高度比較小，所以這點還是需要拿回來」）：--st／--sb＝上／下捲過去的那段開了幾成、
+// --et／--eb＝那一項走進上／下那段幾成（＝CSS 的 animation-range），都是距離 ÷ --f、夾在 0～1
+const SCROLL_TL = CSS.supports('animation-timeline: view()');
+function menuEdges() {
+  const nav = document.querySelector('.site-menu-nav');
+  if (SCROLL_TL || !(nav instanceof HTMLElement)) return;
+  const v = getComputedStyle(nav).getPropertyValue('--f').trim(), f = parseFloat(v) * (v.endsWith('rem') ? parseFloat(getComputedStyle(html).fontSize) : 1);   // --f＝--spacing-lg（rem）
+  const k = (/** @type {number} */ x) => String(Math.min(1, Math.max(0, x / f)));
+  nav.style.setProperty('--st', k(nav.scrollTop));
+  nav.style.setProperty('--sb', k(nav.scrollHeight - nav.clientHeight - nav.scrollTop));
+  const r = nav.getBoundingClientRect();
+  nav.querySelectorAll('li').forEach(li => { const b = li.getBoundingClientRect();
+    /** @type {HTMLElement} */ (li).style.setProperty('--et', k(r.top + f - b.top));
+    /** @type {HTMLElement} */ (li).style.setProperty('--eb', k(b.bottom - (r.bottom - f))); });
 }
 // 選單開關：menu 鈕撐成選單欄那格／縮回來 → 重量底列
 // 收選單後內容先鎖住不捲（html.menu-closing，chrome.css）：第一下滾輪／觸控只負責關選單、內容不動（user 2026-11-18）。
@@ -32,6 +77,7 @@ function setMenu(open, keyboard = false) {
   const was = html.classList.contains('menu-open'), menu = document.querySelector('.site-menu');
   html.classList.toggle('menu-open', open);
   setExpanded('.menu-btn', open);
+  syncGrab(document.querySelector('.site-bar .menu-btn'));   // 開著＝那根拉寬的常駐（同原本開著圓孔常駐）
   if (was && !open) {
     menuUnlockAt = 0; lockScroll(prefersReducedMotion() ? 0 : DUR.medium * 1000);
     // 焦點在選單裡就收（Esc）＝還給 menu 鈕：選單收著是 visibility hidden，焦點留在裡面會掉到 body（WCAG 2.4.3）
@@ -41,13 +87,14 @@ function setMenu(open, keyboard = false) {
     // 當前頁的選項捲到捲動框的正中（user 2026-11-25：「當前頁的選項應該要 center 這個 box」；捲不到那麼多＝捲到頭為止，固定的常見問題那組不在框裡）
     const box = document.querySelector('.site-menu-nav'), a = box?.querySelector('.nav-link.active');
     if (box && a) { const r = a.getBoundingClientRect(), b = box.getBoundingClientRect(); box.scrollTop += r.top + r.height / 2 - (b.top + b.height / 2); }
+    menuEdges();
     // 鍵盤打開＝焦點移到當前頁那一項（沒有＝第一項）：選單在 menu 鈕前面，不移的話下一個 Tab 走進內容、選單又收掉（WCAG 2.4.3）
     if (keyboard) /** @type {HTMLElement | null} */ (a || menu?.querySelector('.nav-link'))?.focus({ preventScroll: true });
   }
   fitBar();
 }
 // 首頁動態展開（點底列的動態，下面 openNewsAt）：底列的動態先淡出，logo 上移、清單從畫面底下升上來（晚 --news-wait 才動，home.css）。
-// 收合（點動態以外的地方／再點底列／Esc）＝反向（user 2026-11-19）：news-open 先拿掉（logo 回中間），清單掛著 html.news-closing 往下滑出畫面，
+// 收合（底列正中那顆 .news-btn；2026-12-02 起只有它）＝反向（user 2026-11-19）：news-open 先拿掉（logo 回中間），清單掛著 html.news-closing 往下滑出畫面，
 // 滑完才真的藏起來、捲回頂。捲到一半收的話，畫面上緣以上的部分先切掉（--news-cut），不然往下滑時會從上面跑出來
 let newsClosingTimer = 0;
 function endNewsClosing() {
@@ -117,7 +164,9 @@ export function syncPageTheme(page, fade = true) {
     syncTheme();
   };
   // 首頁 → 作品頁：logo 正在上移（router 掛 logo-moving），整張交叉淡化＝舊截圖的黑 logo 定在正中淡掉、白的在移＝卡、疊兩個（user 2026-11-24）→ 同關燈
-  if (!fade) apply(); else if (html.classList.contains('logo-moving')) glide(apply); else fadeSwap(apply);
+  // 手機進作品頁也是：手機只有總覽（works.js，user 2026-12-02），總覽在 View Transition 裡排版、圖載入改框大小＝Windows 的 WebKit 整頁當掉
+  // （煙霧測試照選單逛到作品頁穩定重現；不強制總覽、或不走 View Transition 都不當——同 works.js 換排法不走 fadeSwap 的那個）
+  if (!fade) apply(); else if (html.classList.contains('logo-moving') || (page === 'works' && phoneMenu.matches)) glide(apply); else fadeSwap(apply);
 }
 function toggleTheme() {
   const dark = html.dataset.theme !== 'dark';
@@ -536,10 +585,19 @@ export function initChrome() {
   document.addEventListener('visibilitychange', () => { if (!document.hidden) autoTheme(); });
   const PROTECT = 'img, canvas, video, .site-logo';
   for (const type of ['contextmenu', 'dragstart']) document.addEventListener(type, (e) => { if (e.target instanceof Element && e.target.closest(PROTECT)) e.preventDefault(); });
-  let menuTap = false;   // 這一下的按下剛把選單收掉（下面 pointerdown）＝它的 click 不再做別的事（第一下只收選單）
+  // 選單兩端的淡出＋糊（上面 menuEdges，不支援 scroll-driven 的瀏覽器）：捲、視窗變大小、換語言（選項的高變了）都重算
+  if (!SCROLL_TL) {
+    document.addEventListener('scroll', (e) => { if (e.target instanceof Element && e.target.matches('.site-menu-nav')) menuEdges(); }, { capture: true, passive: true });
+    window.addEventListener('resize', menuEdges);
+    document.addEventListener('scaid:lang', () => requestAnimationFrame(menuEdges));
+  }
+  // 底列骨牌鈕的抓／放（上面 syncGrab）：下一幀才看 :hover、:focus-visible——事件當下還沒換好
+  for (const type of ['pointerover', 'pointerout', 'focusin', 'focusout']) document.addEventListener(type, (e) => {
+    const b = e.target instanceof Element ? e.target.closest('.bar-btn') : null;
+    if (b) requestAnimationFrame(() => syncGrab(b));
+  });
   document.addEventListener('click', (e) => {
-    const t = e.target instanceof Element ? e.target : null, tap = menuTap;
-    menuTap = false;
+    const t = e.target instanceof Element ? e.target : null;
     if (!t) return;
     if (t.closest('.menu-btn')) { setMenu(!html.classList.contains('menu-open'), !e.detail); return; }   // detail 0＝鍵盤（Enter／空白鍵）
     if (t.closest('.theme-btn')) { toggleTheme(); return; }
@@ -568,10 +626,8 @@ export function initChrome() {
     if (t.closest('.site-menu a')) return;
     // 手機選單全螢幕（chrome.css，user 2026-11-22）：點選單的空白處＝收選單。用 click 不用 pointerdown：拖著捲選單不會觸發
     if (t.closest('.site-menu') && !t.closest('button') && phoneMenu.matches) { setMenu(false); return; }
-    // 首頁展開著：點動態以外的地方＝收回去（user 2026-11-23：「點別的地方可以回到上一個畫面」；原本靠底列的 －）。
-    // 清單裡那幾則照常點進去；連結、鈕、選單照它們自己的——底列的 menu、play 這時點不到（chrome.css，user 2026-11-24）＝按下去落在底列本身＝收回去；
-    // 這一下的按下剛收掉選單＝不算
-    if (!tap && html.classList.contains('news-open') && document.body.dataset.page === 'index' && !t.closest('.home-news-list li, a, button, .site-menu')) { setNews(false); return; }
+    // 首頁展開著：只有底列正中那顆（.news-btn，上面）收得回去（user 2026-12-02：「news打開的時候，只能通過點擊下面的那個btn才能收起」；
+    // 11-23 起點動態以外的地方、Esc 也收）
     // 首頁：點底列的動態＝原地展開、定位到看到的那則（不走 router：preventDefault → router 看到 defaultPrevented 放行）；展開著再點＝收回去。
     // 選單開著時動態是糊掉的內容（chrome.css，user 2026-11-21）：點它＝第一下只收選單、不展開／收合（同右邊內容）。
     // 滑鼠點不到它（不吃指標，下面 pointerdown 那條收）；這裡接的是沒經過聚焦的 click（程式、輔助科技）
@@ -593,8 +649,8 @@ export function initChrome() {
     openGallery(img, e);
   }, true);
   document.addEventListener('keydown', (e) => {
-    // 放大 dialog 開著（首頁展開的 news 裡的相簿，2026-11-27 起）：Esc 只關 dialog（原生），展開的清單留著
-    if (e.key === 'Escape' && !figureDialog()?.open) closeOverlays();
+    // Esc：只收選單；首頁展開的 news 只有底列那顆收得回去（user 2026-12-02）。放大 dialog 開著＝Esc 只關 dialog（原生）
+    if (e.key === 'Escape' && !figureDialog()?.open) closeOverlays(false);
     // 放大 dialog 開著：左右鍵切上一張／下一張（焦點在音量拉桿上＝左右鍵是調音量，不切）
     if (!(e.target instanceof HTMLInputElement)) { if (e.key === 'ArrowLeft') stepFigure(-1); else if (e.key === 'ArrowRight') stepFigure(1); }
     // 長圖：上下鍵捲（焦點在關閉鈕上、不在圖裡＝原生的方向鍵捲不到它）
@@ -643,7 +699,7 @@ export function initChrome() {
     e.preventDefault();
     if (closing) lockScroll(LOCK_TAIL); else setMenu(false);
   };
-  document.addEventListener('pointerdown', (e) => { menuTap = inContent(e) && html.classList.contains('menu-open'); if (menuTap) setMenu(false); });
+  document.addEventListener('pointerdown', (e) => { if (inContent(e) && html.classList.contains('menu-open')) setMenu(false); });
   document.addEventListener('focusin', (e) => { if (inContent(e)) closeMenuIfOpen(); });
   document.addEventListener('wheel', onScrollGesture, { passive: false });
   document.addEventListener('touchmove', onScrollGesture, { passive: false });
