@@ -17,7 +17,7 @@ import { DUR } from '../ui/motion.js';
 import { registerPageCleanup } from '../ui/page-cleanup.js';
 import { prefersReducedMotion } from '../ui/reduce-motion.js';
 import { openFigure, youtubeFrame } from '../ui/chrome.js';
-import { setLabel } from '../ui/lang.js';
+import { getLang, setLabel } from '../ui/lang.js';
 
 // 放映自動換下一個的間隔（user 2026-11-25：「作品那一頁的slideshow可以設定每4s換下一個嗎」；同關於的段落輪播 slideshow.js）
 const AUTOPLAY_MS = 4000;
@@ -64,7 +64,7 @@ function bars(img) {
 /** 播放清單網址 → 清單 id（?list=） @param {unknown} url */
 const listId = (url) => String(url || '').match(/[?&]list=([\w-]+)/)?.[1];
 
-/** @typedef {{ kind: 'image' | 'video', src: string, w?: number, h?: number, title: string, vid?: string }} Work */
+/** @typedef {{ kind: 'image' | 'video', src: string, w?: number, h?: number, title: string, titleEn?: string, vid?: string }} Work */
 
 /** YouTube 播放清單 → 一支一支影片（一頁 50 支、跟 nextPageToken 抓完，最多 5 頁；私人／刪掉的沒有縮圖＝濾掉）。
  *  同一個分頁記住抓過的（sessionStorage，省 quota） @param {string} id @returns {Promise<Work[]>} */
@@ -115,7 +115,8 @@ async function fromCms() {
   const videos = (await Promise.all([...new Set(ids)].map(playlist))).flat();
   /** @type {Work[]} */
   const images = (Array.isArray(page?.images) ? page.images : []).map(j => j?.directus_files_id).filter(x => x?.id && /^image\//.test(x.type || ''))
-    .map(x => ({ kind: 'image', src: assetUrl(x), w: x.width, h: x.height, title: x.description || '' }));
+    // 替代文字＝後台那個檔的「說明」；沒填＝「作品 n」（n＝後台的順序，中英各一個）：空的話每張圖都沒有名字、總覽的鈕全叫「放大」（WCAG 1.1.1；2026-12-03：56 張裡 55 張沒填）
+    .map((x, i) => ({ kind: 'image', src: assetUrl(x), w: x.width, h: x.height, title: x.description || `作品 ${i + 1}`, titleEn: x.description || `Work ${i + 1}` }));
   return images.length + videos.length ? [...images, ...videos] : null;
 }
 
@@ -126,7 +127,7 @@ async function fromCms() {
 const sized = (it, W) => (it.kind === 'image' && W && +it.w > W ? `${it.src}?width=${W}&quality=80` : it.src);
 /** 一個作品（兩種排法同一份標記，works.css 照排法、data-pos 擺）：大小＝--w／--h（沒寫寬高的檔當 16:9）；點的範圍＝蓋在上面的那顆鈕 @param {Work} it @param {number} [W] */
 const tile = (it, W = 0) => `<div class="work" data-kind="${it.kind}"${it.vid ? ` data-vid="${esc(it.vid)}"` : ''} style="--w:${+it.w || 1600};--h:${+it.h || 900}">`
-  + `<img src="${esc(sized(it, W))}"${sized(it, W) !== it.src ? ` data-full="${esc(it.src)}"` : ''} alt="${esc(it.title)}"${it.w && it.h ? ` width="${it.w}" height="${it.h}"` : ''}${it.kind === 'video' ? ' crossorigin="anonymous"' : ''} loading="lazy">`   // 影片的縮圖要讀像素量黑邊（bars）
+  + `<img src="${esc(sized(it, W))}"${sized(it, W) !== it.src ? ` data-full="${esc(it.src)}"` : ''} alt="${esc(getLang() === 'en' ? it.titleEn || it.title : it.title)}"${it.titleEn ? ` data-zh-alt="${esc(it.title)}" data-en-alt="${esc(it.titleEn)}"` : ''}${it.w && it.h ? ` width="${it.w}" height="${it.h}"` : ''}${it.kind === 'video' ? ' crossorigin="anonymous"' : ''} loading="lazy">`   // 影片的縮圖要讀像素量黑邊（bars）
   + `<button type="button" class="work-hit">${it.kind === 'video' ? '<span class="icon icon-play" aria-hidden="true"></span>' : ''}</button></div>`;
 
 /** 打亂（Fisher–Yates；user：每次進來都不一樣） @template T @param {T[]} a */
@@ -201,17 +202,21 @@ export function initWorks() {
   /** 誰在正中、兩邊、藏著（data-pos -2…2，環狀）；鈕能不能點、報讀名稱跟著排法與位置；總覽重排 */
   const render = () => {
     const ws = works(), n = ws.length, half = Math.floor(n / 2), bento = root.dataset.mode === 'bento';
+    // 鍵盤聚焦在「上一個／下一個」上換了一個：那一顆變成正中（圖片＝停用）＝焦點會掉到 body → 排完交給新的那一顆（下面），可以接著按（WCAG 2.4.3）
+    const had = document.activeElement, side = had instanceof HTMLButtonElement && had.matches('.work-hit') ? had.closest('.work')?.getAttribute('data-pos') : '';
     ws.forEach((w, i) => {
       const pos = Math.max(-2, Math.min(2, (((i - active) % n) + n + half) % n - half));
-      const hit = /** @type {HTMLButtonElement} */ (w.querySelector('.work-hit')), title = w.querySelector('img')?.alt || '';
+      const hit = /** @type {HTMLButtonElement} */ (w.querySelector('.work-hit')), img = w.querySelector('img');
+      const title = img?.dataset.zhAlt || img?.alt || '', titleEn = img?.dataset.enAlt || title;   // 沒填說明的圖＝「作品 n」／「Work n」（fromCms）
       const label = bento ? (w.dataset.kind === 'video' ? '播放' : '放大') : pos === 0 ? (w.dataset.kind === 'video' ? '播放' : '') : pos === -1 ? '上一個' : pos === 1 ? '下一個' : '';
       w.dataset.pos = String(pos);
       hit.disabled = !label;
       if (label) hit.removeAttribute('aria-hidden'); else hit.setAttribute('aria-hidden', 'true');   // 點了沒事的（放映正中的圖片）＝報讀不念這顆沒名字的鈕（WCAG 4.1.2）；圖本身照念 alt
       const en = { 播放: 'Play', 放大: 'Enlarge', 上一個: 'Previous', 下一個: 'Next' }[label] || '';
-      setLabel(hit, label && title ? `${label}：${title}` : label, title ? `${en}: ${title}` : en);   // 報讀名稱跟語言走（user 2026-11-25）
+      setLabel(hit, label && title ? `${label}：${title}` : label, title ? `${en}: ${titleEn}` : en);   // 報讀名稱跟語言走（user 2026-11-25）
       if (!bento && Math.abs(pos) > 1) w.setAttribute('aria-hidden', 'true'); else w.removeAttribute('aria-hidden');   // 放映時藏著的不給讀
     });
+    if ((side === '1' || side === '-1') && had instanceof HTMLButtonElement && had.disabled) /** @type {HTMLElement | null} */ (list.querySelector(`.work[data-pos="${side}"] .work-hit`))?.focus({ preventScroll: true });
     // 底列那顆鈕（一顆、點了切換；user 2026-11-25）：換成「要切過去的那一種」＝圖示、名字跟著換（works.css）
     document.querySelectorAll('.bar-works [data-works-mode]').forEach(b => { /** @type {HTMLElement} */ (b).dataset.worksMode = bento ? 'slideshow' : 'bento'; });
     // 放映時舞台兩側的模糊那一層（同關於的段落輪播 slideshow.js；樣子 page.css「輪播兩側的淡出＋模糊」）：內容整批換掉（打亂、後台）之後都會叫 render → 這裡補回來

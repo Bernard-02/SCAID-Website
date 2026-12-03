@@ -112,16 +112,26 @@ function endNewsClosing() {
 function foldNews() {
   document.querySelectorAll('#page-content .home-news-list details[open]').forEach(d => { /** @type {HTMLDetailsElement} */ (d).open = false; d.classList.remove('is-closing'); });
 }
-let risingTimer = 0;
+let risingTimer = 0, handTimer = 0;
 function setNews(open) {
   const was = html.classList.contains('news-open');
   const list = /** @type {HTMLElement | null} */ (document.querySelector('#page-content .home-news-list'));
-  clearTimeout(risingTimer);
+  const bar = /** @type {HTMLElement | null} */ (document.querySelector('.site-bar .bar-news'));
+  clearTimeout(risingTimer); clearTimeout(handTimer);
+  bar?.setAttribute('aria-expanded', String(open));   // 底列的動態＝展開清單的鈕：報讀要知道它展開了沒（WCAG 4.1.2）
+  if (bar && !open) bar.inert = false;
   if (open) {   // 收到一半又開＝先收完再照常升上來
     endNewsClosing(); html.classList.add('news-open', 'news-rising'); awayNews();
     // 升上來的途中不能 hover（item-marquee.js rising；user 2026-11-24），升完（＝home.css --news-wait＋news-rise，同 openNewsAt 那一閃）才可以。
     // 游標停著的那則不補做（user 2026-11-26：「news打開的時候要擋住hover…下面的news會被hover一遍」；11-24 起原本補做）＝要游標再進出一則才有
     risingTimer = window.setTimeout(() => html.classList.remove('news-rising'), prefersReducedMotion() ? 0 : (DUR.fade + DUR.slow) * 1000);
+    // 展開著底列這顆的字淡掉了＝看不見、卻還 Tab 得到（2026-12-03 鍵盤實測）→ 淡完就不給停（inert），焦點在它上面＝交給同一個位置浮出來的 .news-btn
+    // （它晚 --news-wait 才看得到，早了聚焦不到）；收回去（上面）＝放開，.news-btn 的 click 再把焦點還給它
+    handTimer = window.setTimeout(() => {
+      if (!bar || !html.classList.contains('news-open')) return;
+      if (document.activeElement === bar) /** @type {HTMLElement | null} */ (document.querySelector('.news-btn'))?.focus({ preventScroll: true });
+      bar.inert = true;
+    }, (prefersReducedMotion() ? 0 : DUR.fade * 1000) + 60);
     return;
   }
   html.classList.remove('news-rising');
@@ -160,7 +170,8 @@ export function syncTheme() {
 let lightsOff = false;
 /** @param {string} page @param {boolean} [fade] false＝不整張交叉淡化（關燈：背景、logo 的顏色自己過場，見 lights） */
 export function syncPageTheme(page, fade = true) {
-  const dark = lightsOff || page === 'works' || sessionGet(THEME_KEY) === 'dark';
+  // 沒記到（瀏覽器擋 sessionStorage）＝照時間、同 inline script：不然晚上一進來是夜晚、這裡讀到空的又把它淡回白天
+  const dark = lightsOff || page === 'works' || (sessionGet(THEME_KEY) || byClock()) === 'dark';
   if (dark === (html.dataset.theme === 'dark')) { syncTheme(); return; }
   const apply = () => {
     if (dark) html.dataset.theme = 'dark'; else delete html.dataset.theme;
@@ -219,11 +230,12 @@ export const youtubeFrame = (id, title) => Object.assign(document.createElement(
   src: `https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}?autoplay=1&playsinline=1&rel=0`,
   allow: 'autoplay; encrypted-media; picture-in-picture; fullscreen', allowFullscreen: true, title,
 });
-/** 一支影片的播放器（intro、動態相簿裡的影片）：YouTube 連結＝iframe，其他＝直連的影片檔＝原生 <video>
- *  （preload auto：logo 還在動、影片先藏著不播（openFigure）的時候就開始緩衝，淡出來時接得上） @param {string} url @param {string} title */
+/** 一支影片的播放器（intro、動態相簿裡的影片）：YouTube 連結＝iframe，其他＝直連的影片檔＝原生 <video>。
+ *  這裡回的是樣板、不進頁面（renderFigure 放的是它的複本）＝preload none：沒掛進頁面的 <video> 照樣會抓——動態那一則有幾支影片，
+ *  點開哪一張都全部開始下載（2026-12-03 重現）。放進 dialog 的複本才 auto（renderFigure） @param {string} url @param {string} title */
 const player = (url, title) => {
   const id = youtubeId(url);
-  return id ? youtubeFrame(id, title) : Object.assign(document.createElement('video'), { src: url, playsInline: true, preload: 'auto' });
+  return id ? youtubeFrame(id, title) : Object.assign(document.createElement('video'), { src: url, playsInline: true, preload: 'none' });
 };
 /** @param {HTMLElement} btn @param {MouseEvent} e */
 function openIntro(btn, e) {
@@ -269,7 +281,7 @@ function renderFigure() {
   dialog.classList.remove('is-object');   // 手機的右圖 object 那種（openObjectDialog）以外＝照常有控制列
   const node = /** @type {Element} */ (figureItems[figureIndex].cloneNode(true)), video = node instanceof HTMLVideoElement, yt = node instanceof HTMLIFrameElement;
   if (yt) node.src += '&controls=0&enablejsapi=1';   // YouTube 收掉它自己的控制列、開 postMessage（下面 mediaAct）
-  if (video) node.controls = false;
+  if (video) { node.controls = false; node.preload = 'auto'; }   // auto：logo 還在動、影片先藏著不播（openFigure）的時候就開始緩衝，淡出來時接得上
   const body = /** @type {HTMLElement} */ (dialog.querySelector('.figure-dialog-body'));
   body.replaceChildren(node);
   // 細長的圖（高 ≥ 寬 × TALL）＝撐滿內文寬（--body-w）、從頂開始、比框高就往下捲著讀（page.css .is-tall；user 2026-11-25：報導的長截圖「一開始會fit width，
@@ -292,6 +304,9 @@ function renderFigure() {
   const prev = dialog.querySelector('.figure-prev'), next = dialog.querySelector('.figure-next');
   if (prev instanceof HTMLButtonElement) prev.disabled = figureIndex <= 0;
   if (next instanceof HTMLButtonElement) next.disabled = figureIndex >= figureItems.length - 1;
+  // 聚焦著的那顆剛好被停用（鍵盤按「下一張」按到最後一張）＝焦點會掉到 body → 交給正中的關閉鈕（WCAG 2.4.3）
+  const at = document.activeElement;
+  if (at instanceof HTMLButtonElement && at.disabled && dialog.contains(at)) /** @type {HTMLElement | null} */ (dialog.querySelector('.figure-close'))?.focus();
 }
 /** 動態那則的一組：影片 → 封面縮圖 → 相簿的照片（不在摺疊裡的相簿＝只有那本）。相簿裡的影片（button[data-video]；動態，user 2026-11-24，
  *  cms-pages.js videoShot）＝放大 dialog 裡放播放器、切到才載（同作品頁的總覽），其他＝那張圖

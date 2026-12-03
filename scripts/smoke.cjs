@@ -540,15 +540,18 @@ const menuGo = async (page, href) => { await openMenu(page); await page.waitForT
   assert(await css(m, '.section-nav', 'display') === 'flex' && await css(m, '.page-figure', 'display') === 'none', '手機 about：段落導覽在、右圖不在內文裡（改右緣縮圖鈕）');
   // 報讀名稱（aria-label）也跟語言走（user 2026-11-25：「報讀要用英文」）：HTML 寫的（data-en-label）、JS 設的（lang.js setLabel：輪播、放大 dialog）都是
   const spoken = () => m.evaluate(() => ({ zh: [...document.querySelectorAll('[aria-label]')].map(e => e.getAttribute('aria-label') || '').filter(t => /[一-鿿]/.test(t)).join(),
-    menu: document.querySelector('#site-menu')?.getAttribute('aria-label'), slide: document.querySelector('.slideshow .slide')?.getAttribute('aria-label'),
-    nav: document.querySelector('.section-nav')?.getAttribute('aria-label'), dialog: document.querySelector('#figure-dialog')?.getAttribute('aria-label') }));
+    menu: document.querySelector('#site-menu .site-menu-links')?.getAttribute('aria-label'), slide: document.querySelector('.slideshow .slide')?.getAttribute('aria-label'),
+    nav: document.querySelector('.section-nav')?.getAttribute('aria-label'), dialog: document.querySelector('#figure-dialog')?.getAttribute('aria-label'),
+    // 2026-12-03 無障礙：選單不標 role="dialog"（不是 modal，名字在裡面的 nav）；語言鈕的名字＝看到的那個字（不另掛 aria-label，WCAG 2.5.3）、lang＝那個字的語言
+    role: document.querySelector('#site-menu')?.getAttribute('role'), langBtn: [...document.querySelectorAll('.lang-btn')].map(b => `${b.textContent}/${b.getAttribute('lang')}/${b.getAttribute('aria-label')}`).join() }));
   { const s = await spoken();
-    assert(s.zh === '' && s.menu === 'Main menu' && s.slide === 'Image 1' && s.nav === 'Sections on this page' && s.dialog === 'Image', `en：報讀名稱都是英文（${JSON.stringify(s)}）`); }
+    assert(s.zh === '' && s.menu === 'Main menu' && s.slide === 'Image 1' && s.nav === 'Sections on this page' && s.dialog === 'Image' && s.role === null && s.langBtn === '中文/zh-Hant/null,中文/zh-Hant/null',
+      `en：報讀名稱都是英文、選單不是 dialog、語言鈕的名字＝看到的字（${JSON.stringify(s)}）`); }
   await openMenu(m);
   await swap(m, '.lang-btn');
   assert((await m.textContent('main h1')).trim() === '關於' && (await m.textContent('main h2')).trim() === '培育能力', '切回 zh：標題');
   { const s = await spoken();
-    assert(s.menu === '主選單' && s.slide === '第 1 張圖片' && s.nav === '本頁段落' && s.dialog === '圖片' && await m.title() === '關於 - SCAID', `切回 zh：報讀名稱、分頁標題換回中文（${JSON.stringify(s)}、${await m.title()}）`); }
+    assert(s.menu === '主選單' && s.slide === '第 1 張圖片' && s.nav === '本頁段落' && s.dialog === '圖片' && s.langBtn === 'EN/en/null,EN/en/null' && await m.title() === '關於 - SCAID', `切回 zh：報讀名稱、分頁標題換回中文（${JSON.stringify(s)}、${await m.title()}）`); }
   // 手機選單全螢幕（user 2026-11-22）：輪播那一列被選單蓋住，點下去落在選單的空白處＝只收選單、輪播沒被點到，段落導覽淡回來。
   // 輪播是跑馬燈（一直在走）→ 不比位置，只看點下去的 hit target 與點完的狀態
   {
@@ -1340,6 +1343,18 @@ const menuGo = async (page, href) => { await openMenu(page); await page.waitForT
   // 底列正中那顆也跟著淡掉、淡完藏起來（等在捲軸那段後面：先等的話捲軸已經淡完、量不到途中的幀）
   assert(await d.waitForFunction(() => getComputedStyle(/** @type {Element} */ (document.querySelector('.news-btn'))).visibility === 'hidden', null, { timeout: 2000 }).then(() => true, () => false), '收回去：底列正中那顆淡掉、淡完藏起來');
   await d.keyboard.press('Escape');
+  // 鍵盤展開（2026-12-03 無障礙）：底列的動態＝展開清單的鈕（aria-expanded）；展開著它的字淡掉了＝不再停焦點（inert），焦點交給同一個位置浮出來的 .news-btn；
+  // 在 .news-btn 上按 Enter＝收回去、焦點還給它。原本焦點留在看不見的那顆上、Tab 也停得到
+  { const state = () => d.evaluate(() => { const b = /** @type {HTMLElement} */ (document.querySelector('.bar-news')); return { exp: b.getAttribute('aria-expanded'), inert: b.inert, at: String(document.activeElement?.className) }; });
+    await d.waitForFunction(() => !document.documentElement.classList.contains('news-closing'));
+    await d.focus('.bar-news'); await d.keyboard.press('Enter');
+    await d.waitForFunction(() => document.activeElement?.classList.contains('news-btn'), null, { timeout: 3000 }).catch(() => {});
+    const on = await state();
+    await d.keyboard.press('Enter');
+    await d.waitForFunction(() => !/news-(open|closing)/.test(document.documentElement.className), null, { timeout: 4000 }).catch(() => {});
+    const off = await state();
+    assert(on.exp === 'true' && on.inert && /news-btn/.test(on.at) && off.exp === 'false' && !off.inert && off.at === 'bar-news',
+      `首頁 news 鍵盤展開：aria-expanded、展開著底列那顆不停焦點（inert）、焦點交給 .news-btn；收回去＝還給它（${JSON.stringify(on)}／${JSON.stringify(off)}）`); }
 
   // 合作企業＝跟師資同一種列、接後台（user 2026-11-21）：有官網＝整列外連另開新視窗、沒有或不是 http(s)＝那列不可點（div）；副標一筆一行
   await d.goto(base + '/pages/partners.html');
@@ -2610,7 +2625,7 @@ const menuGo = async (page, href) => { await openMenu(page); await page.waitForT
       const sized = /** @type {[any, number][]} */ ([[c, 900 / 1200], [L, 1600 / 900], [R, 200 / 150], [v, v.w / v.h]]).every(([x, ar]) => Math.abs(x.w - full(ar)) < 1 && Math.abs(x.w / x.h - ar) < 0.01);
       assert(c.pos === '0' && Math.abs((c.l + c.r) / 2 - (s.stage.l + s.stage.r) / 2) < 1 && !c.hit && sized && Math.abs(s.stage.l - 60) < 1 && Math.abs(s.stage.r - 1220) < 1
         && L.pos === '-1' && Math.abs(L.r + gap - c.l) < 1 && R.pos === '1' && Math.abs(R.l - gap - c.r) < 1 && Math.abs(v.l - gap - R.r) < 1
-        && s.items.every(x => x.o === 1 && x.blur === 'none') && L.label === '上一個' && R.label === '下一個'
+        && s.items.every(x => x.o === 1 && x.blur === 'none') && L.label === '上一個：作品 1' && R.label === '下一個：作品 3'   // 沒填說明的圖＝「作品 n」（後台的順序；2026-12-03，原本沒有名字）
         && edge.layers === 1 && edge.mask === '5,10,90,95' && edge.blur === 'blur(6px)' && Math.abs(edge.t - c.t) < 1 && Math.abs(edge.h - c.h) < 1,
         `作品放映：一列、每個跟正中一樣大（撐滿內文 6 欄或舞台高、照比例；舞台＝畫面扣兩邊內距＝切在 menu 鈕那條線）、隔一個 gutter 接在兩邊、不自己失焦；舞台兩側淡出（5／10%）＋一層 6px 的模糊、只蓋作品那一排（gap ${gap}；${JSON.stringify(edge)}；${JSON.stringify(s)}）`); }
     // Chrome：.works 只有 min-height＝舞台的高是 flex 長出來的，cqh 算成 0、作品全是 0×0（user 2026-11-23 回報）。WebKit 重現不了，只守規則還在
@@ -2621,6 +2636,15 @@ const menuGo = async (page, href) => { await openMenu(page); await page.waitForT
     await w.keyboard.press('ArrowRight'); await w.waitForTimeout(800);
     assert((s = await works(), byId('f3').pos === '0' && byId('f2').pos === '-1' && byId('PLaaa-v').pos === '1' && byId('PLaaa-v').icon === 0),
       `作品放映：→ 換下一個；兩邊的影片不出 play（user 2026-11-23：只有正中那個出；PLaaa-v play ${byId('PLaaa-v').icon}）`);
+    // 鍵盤聚焦在「上一個」上按 Enter：那一顆變成正中（圖片＝停用），焦點交給新的「上一個」、不掉到 body（2026-12-03 無障礙；原本每按一次掉一次）。
+    // 量完按 → 換回來、放掉焦點（鍵盤聚焦在裡面＝不自動換下一個，後面量自動換的那條會等不到）
+    { await w.focus('.work[data-pos="-1"] .work-hit'); await w.keyboard.press('Enter'); await w.waitForTimeout(500);
+      const at = await w.evaluate(() => `${document.activeElement?.closest('.work')?.getAttribute('data-pos')}/${document.activeElement?.getAttribute('aria-label')}/${/** @type {HTMLButtonElement} */ (document.activeElement).disabled}`);
+      s = await works();
+      assert(byId('f2').pos === '0' && at === '-1/上一個：作品 1/false', `作品放映：在「上一個」上按 Enter＝換過去、焦點交給新的「上一個」（正中 ${s.items.find(x => x.pos === '0')?.id}；焦點 ${at}）`);
+      await w.keyboard.press('ArrowRight'); await w.waitForTimeout(500);
+      await w.evaluate(() => /** @type {HTMLElement | null} */ (document.activeElement)?.blur());
+      s = await works(); }
     // 小圖也放大（user 2026-11-23：「中間的這張要保持 full screen，不會是比較小的」）：200×150 的小圖也是那個共同的高（2026-11-25 全部一樣高）
     { const f3 = byId('f3'), full = Math.min(s.stage.h, s.body * 9 / 16) * 4 / 3;
       assert(Math.abs(f3.w - full) < 1 && Math.abs(f3.w / f3.h - 4 / 3) < 0.01, `作品放映：正中的小圖（200×150）也放大到共同的高（寬 ${f3.w} vs ${full}）`); }
@@ -2851,6 +2875,9 @@ const menuGo = async (page, href) => { await openMenu(page); await page.waitForT
     const aboutEn = await subs();
     assert(aboutEn === 'P.whitespace-pre-line mt-md:Section intro|P.whitespace-pre-line mt-sm:說明第二段|H3.:Sub|IMG.:sub1|P.whitespace-pre-line mt-sm:Line 1' + tail + 'Founded沒年份',
       `接後台：切英文＝介面文字、說明與小節都換英文、沒填英文的退中文（${aboutEn}）`);
+    // 跟頁面語言不同的那幾段標 lang（2026-12-03 無障礙，WCAG 3.1.2；lang.js langOf）：英文版裡退回中文的＝zh-Hant，報讀才用對的語音念；英文的不標
+    { const marks = await c.$$eval('main .page-section p[data-en]', ps => ps.map(p => `${p.textContent}:${p.getAttribute('lang')}`).join('|'));
+      assert(/說明第二段:zh-Hant/.test(marks) && /Section intro:null/.test(marks), `接後台：英文版裡退回中文的字標 lang="zh-Hant"、英文的不標（${marks}）`); }
     // 捐款＝同關於：段落＝標題 → 說明 → 小節（英文版看英文、沒填英文的退中文）；抓的欄位同關於（小節、圖片一起抓）
     await c.goto(base + '/pages/donate.html');
     await c.waitForFunction(() => document.querySelector('main h2')?.textContent === 'Giving');
@@ -3019,6 +3046,20 @@ const menuGo = async (page, href) => { await openMenu(page); await page.waitForT
     assert(terms.h2 === '學程規章,表單下載,規章段落' && terms.lists === 2 && terms.tags === 0 && terms.dots === 3 && /sections\.subsections/.test(decodeURIComponent(regReq))
       && terms.body === 'P.whitespace-pre-line mt-md:第一段|P.whitespace-pre-line mt-sm:第二段<script>alert(1)</script>|H3.:規章小節|P.whitespace-pre-line:<b>小節內文</b>',
       `接後台：規章的文字段落＝同關於（說明＋小節、純文字不當 HTML）、清單沒填照留（${JSON.stringify(terms)}）`);
+    // 後台回得慢、這段時間換了頁：晚到的內容不能畫到新的那一頁（2026-12-03：課程、規章、文字頁、師資詳細頁原本抓完才找容器＝找到的是「現在這一頁」的，
+    // 關於的段落晚到會蓋掉師資的清單）。課程的請求先卡著、換到關於、關於畫好才放行
+    await c.unroute(/\/items\/courses/);
+    let late = () => {};
+    const gate = new Promise(res => { late = () => res(undefined); });
+    await c.route(/\/items\/courses/, async r => { await gate; ok([{ year: 2, sort: 1, category: 'required', name_zh: '晚到的課', name_en: 'Late course' }])(r); });
+    await c.goto(base + '/pages/curriculum.html');
+    await c.waitForSelector('#site-header a.nav-link[href="about.html"]', { state: 'attached' });
+    await c.evaluate(() => /** @type {HTMLElement} */ (document.querySelector('#site-header a.nav-link[href="about.html"]')).click());
+    await c.waitForFunction(() => document.body.dataset.page === 'about' && [...document.querySelectorAll('main h2')].some(h => h.textContent === '後台段落'));
+    late();
+    await c.waitForTimeout(500);
+    const lateH = await c.evaluate(() => [...document.querySelectorAll('main h2, main h3')].map(h => h.textContent).join());
+    assert(lateH.includes('後台段落') && !lateH.includes('晚到的課'), `接後台：後台回得慢、中途換了頁＝晚到的內容不畫到新的那一頁（${lateH}）`);
     await c.close();
   }
 

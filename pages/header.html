@@ -23,11 +23,13 @@
   <canvas class="object-canvas" role="img" aria-label=""></canvas>
 
   <!-- 全屏選單：透明、只占左欄（--menu-w），開著時內容往右推同寬、logo 不動（首頁長條原地換鎖定版）。文字依語言切換（data-zh／data-en，lang.js） -->
-  <div class="site-menu" id="site-menu" role="dialog" aria-modal="true" aria-label="主選單" data-en-label="Main menu">
+  <!-- 不標 role="dialog" aria-modal（2026-12-03 拿掉）：選單不是 modal——焦點可以離開、開關它的 menu 鈕在外面，標了報讀軟體會把外面的東西（menu 鈕）當成碰不到的。
+       menu 鈕的 aria-expanded／aria-controls 就是「展開一塊內容」的寫法（WCAG 4.1.2）；名字「主選單」掛在裡面的 nav 上 -->
+  <div class="site-menu" id="site-menu">
     <!-- 可以捲的只有選項（user 2026-11-24：「語言切換跟 mode 是 sticky 的，可以 scroll 的是 menu 選單的部分」）；深色模式＋語言鈕在 nav 外面、固定在底下 -->
     <!-- nav 裡兩塊：上面捲動框（主選單＋捐款、規章那組）、下面固定的聯絡（user 2026-11-24：「我想讓規章那組跟常見問題那組對調位置，然後讓常見問題那組也 sticky 在畫面上」；
          2026-11-25：常見問題頁拿掉、「捐款移動到規章前面，然後聯絡放在en上面」＝固定的那組只剩聯絡）；固定的那組也留在 nav 裡＝報讀照樣是一個導覽區 -->
-    <nav class="site-menu-links">
+    <nav class="site-menu-links" aria-label="主選單" data-en-label="Main menu">
     <div class="site-menu-nav no-scrollbar">
       <ul class="menu-main">
         <li><a data-label="nav.about" href="about.html" class="nav-link" id="nav-about" data-en="About">關於</a></li><!-- id＝首頁 logo 的報讀名稱（router.js updateNavActive） -->
@@ -55,7 +57,7 @@
     <div class="menu-tools">
       <!-- 橫向手機才用到（chrome.css lp 那段）：看不到的「聯絡」，把這一組撐成跟上面的聯絡一樣寬＝貼右之後左緣對齊。別處 display: none -->
       <span class="menu-ruler" data-label="nav.contact" data-en="Contact" aria-hidden="true">聯絡</span>
-      <button type="button" class="lang-btn" aria-label="切換為英文">EN</button>
+      <button type="button" class="lang-btn" lang="en">EN</button>
       <button type="button" class="theme-btn" aria-pressed="false"><span class="icon icon-day" aria-hidden="true"></span><span class="icon icon-night" aria-hidden="true"></span><span data-label="menu.dark-mode" class="sr-only" data-en="Dark mode">深色模式</span></button>
     </div>
   </div>
@@ -66,7 +68,7 @@
     <div class="bar-left">
       <!-- 404 的左下角＝語言鈕、不放 menu（user 2026-11-24：「左下角加一個語言切換的 btn 就好，不需要整個 menu」）：平常藏著、只有 404 出現（chrome.css）；
            同選單裡那顆 .lang-btn（lang.js 委派切換、填「要切過去」的語言） -->
-      <button type="button" class="lang-btn bar-lang" aria-label="切換為英文">EN</button>
+      <button type="button" class="lang-btn bar-lang" lang="en">EN</button>
       <button type="button" class="bar-btn menu-btn" aria-expanded="false" aria-controls="site-menu">
         <!-- .fs-blur＝作品頁鈕後面的毛玻璃（同 logo 背後那塊：貼著鈕、四邊羽化；user 2026-11-24，免得直接疊在作品上；別頁不出，chrome.css） -->
         <span class="fs-blur" aria-hidden="true"><i style="--i:0"></i><i style="--i:1"></i><i style="--i:2"></i><i style="--i:3"></i><i style="--i:4"></i><i style="--i:5"></i></span>
@@ -83,7 +85,7 @@
          一次只顯示一則（user 2026-11-23：拿掉＋、只剩跑馬燈；原本好幾則排成一排一直跑）——放得下停 3 秒、放不下跑一趟馬燈，跑完 fade 換下一則（chrome.js runNews）。
          永遠在畫面正中、寬＝--col-w＝logo 寬。首頁：點了原地展開清單、定位到看到的那則（chrome.js 攔）；內頁：整塊淡掉。
          是鈕、不是連結（user 2026-11-25：「hover這個news為什麽是admission呢？應該是news才對，兩者不要搞混了」；原本 a href="admission.html"＝沒 JS 的備援、hover 顯示入學的網址） -->
-    <button type="button" class="bar-news">
+    <button type="button" class="bar-news" aria-expanded="false">
       <span class="bar-news-track"><span class="bar-news-copy"></span></span>
     </button>
     <!-- 作品頁的兩種排法（user 2026-11-23）：放映（slideshow）／總覽（bento）。只在作品頁、跟首頁的動態同一格（畫面正中；css/components/works.css）。

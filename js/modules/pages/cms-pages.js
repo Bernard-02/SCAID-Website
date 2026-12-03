@@ -67,6 +67,8 @@ const dateKey = (n) => {
   const [y, m, dd] = ymd(d.start);
   return d.yearOnly ? y * 10000 : y * 10000 + m * 100 + dd;
 };
+// 這一頁的文章。**要在 await 之前拿、抓完再看它還在不在（isConnected）**：抓完才找＝找到的是「現在這一頁」的、一定還在——
+// 後台慢、中途換了頁，上一頁的內容就畫到這一頁去（2026-12-03 重現：關於的段落晚 6 秒回來、這時已經在師資＝師資的清單被換成關於的六段）
 const article = () => document.querySelector('#page-content .page-body');
 /** 摺疊一列：展開內容空的＝不能點的 div 列 @param {string} head @param {string} body @param {string} [cls] */
 const fold = (head, body, cls = '') => body
@@ -174,9 +176,9 @@ function refresh() {
   initSlideshow();
   return applyUiLabels(document.getElementById('page-content') || document);
 }
-/** 導言（.page-lead） @param {any} p */
-function setLead(p) {
-  const el = /** @type {HTMLElement | null} */ (document.querySelector('#page-content .page-lead'));
+/** 導言（.page-lead） @param {Element} art @param {any} p */
+function setLead(art, p) {
+  const el = /** @type {HTMLElement | null} */ (art.querySelector(':scope > .page-lead'));
   if (!el || !(p?.lead_zh || p?.lead_en)) return;
   el.dataset.zh = (p.lead_zh || p.lead_en).trim();   // 換行照顯示（page.css pre-line）＝頭尾多打的空行先去掉
   el.dataset.en = (p.lead_en || p.lead_zh).trim();
@@ -295,8 +297,8 @@ export async function loadBarNews() {
 const YEARS = [['一年級', 'Year 1'], ['二年級', 'Year 2'], ['三年級', 'Year 3'], ['四年級', 'Year 4']];
 async function curriculum() {
   // 必修／選修＝下拉 category（required／elective；user 2026-11-25：「後臺的必選修應該改成dropdown才對，不是checkbox」，原本一格勾選 required）
-  const rows = await list('courses', 'sort=sort&limit=-1&fields=year,sort,category,name_zh,name_en,description_zh,description_en');
   const art = article();
+  const rows = await list('courses', 'sort=sort&limit=-1&fields=year,sort,category,name_zh,name_en,description_zh,description_en');
   if (!rows || !art?.isConnected) return;
   const req = (/** @type {any} */ c) => c.category !== 'elective';   // 沒填＝必修（後台的預設）
   replaceSections(art, [1, 2, 3, 4].map(y => {
@@ -314,8 +316,8 @@ async function curriculum() {
 // ── 規章與政策（單例 regulations）：規章、表單（重複列 items）依分類分段、整列外連（只放 http(s)，沒有＝不能點；副標一行一個）
 // ＋文字段落（使用條款、隱私權政策）＝同關於的段落：子集合 regulations_sections、裡面有小節（user 2026-11-24；原本是重複列＋一整段 rich text） ──
 async function regulations() {
-  const page = await single('regulations', 'items,' + TEXT_SECTIONS);
   const art = article();
+  const page = await single('regulations', 'items,' + TEXT_SECTIONS);
   if (!page || !art?.isConnected) return;
   const isList = (/** @type {Element} */ s) => !!s.querySelector('.item-list');
   const lines = (/** @type {any} */ s) => String(s || '').split('\n').map(x => x.trim());
@@ -343,12 +345,12 @@ const WITH_SECTIONS = ['about', 'donate'];   // 有段落的頁（集合名＝sl
 const HERO_IMG = ['partners', 'curriculum'];
 /** @param {string} slug */
 async function textPage(slug) {
+  const art = article();
   // 兩個各抓各的：一個抓不到，另一個照換
   const [hero, page] = await Promise.all([single(`${slug}_page`, `lead_zh,lead_en${HERO_IMG.includes(slug) ? ',image.id,image.width,image.height' : ''}`),
     WITH_SECTIONS.includes(slug) ? single(slug, TEXT_SECTIONS) : null]);
-  const art = article();
   if (!(hero || page) || !art?.isConnected) return;
-  setLead(hero);
+  setLead(art, hero);
   art.querySelector(':scope > .page-hero-img')?.remove();
   const h1 = /** @type {HTMLElement | null} */ (art.querySelector(':scope > h1'));   // alt＝頁名（同其他後台的圖：屬於誰就用誰的標題）
   if (hero?.image?.id) art.querySelector(':scope > .page-lead')?.insertAdjacentHTML('beforebegin', `<div class="page-hero-img"><img ${imgAttrs(hero.image, [h1?.dataset.zh || h1?.textContent, h1?.dataset.en])}></div>`);   // 包一層：中空板的畫布掛在裡面（thumb-board.js，同老師的照片）
@@ -371,10 +373,11 @@ const contactLine = (line) => {
 async function facultyDetail(params) {
   const id = params.get('id') || '';
   if (!/^\d+$/.test(id)) return;
+  const art = article();
   let f;
   try { f = await cmsGet(`faculty/${id}?fields=photo.id,photo.width,photo.height,person.name_zh,person.name_en,${FACULTY_LINES},contact,sections.sort,sections.title_zh,sections.title_en,sections.entries&deep[sections][_sort]=sort`); }
   catch (e) { console.warn('[faculty] 詳細頁抓不到：', e instanceof Error ? e.message : e); return; }
-  const art = article(), head = art?.querySelector(':scope > .item-row');
+  const head = art?.querySelector(':scope > .item-row');
   // 不是一筆（沒資料、拿到陣列）＝不畫：原本靠 f.status 順便擋掉，2026-11-24 拿掉上架狀態後空陣列會把整頁清空
   if (!f || typeof f !== 'object' || Array.isArray(f) || !art?.isConnected || !head) return;
   // 照片框（沒照片＝灰底）有這位老師才放：HTML 不先放，抓不到的時候不留一個空的佔位

@@ -15,6 +15,8 @@
   /* 點的範圍＝蓋在整個作品上的鈕（放映：兩邊那個＝換、正中的影片＝播；總覽：點了切到放映）；影片中間一顆 play */
   .work-hit { position: absolute; inset: 0; display: grid; place-items: center; width: 100%; padding: 0; color: var(--theme-fg); cursor: pointer; }
   .work-hit:disabled { cursor: default; }
+  /* 鍵盤焦點框往裡畫：預設畫在鈕的框外 2px（typography.css），鈕＝整個作品、.work 又裁切＝整圈被切掉、看不到焦點在哪（WCAG 2.4.7；2026-12-03 截圖量到 0 個像素不同） */
+  .work-hit:focus-visible { outline-offset: -2px; }
   .work-hit .icon { font-size: var(--block-h); filter: drop-shadow(0 0 0.4rem rgb(var(--theme-bg-rgb), 0.6)); transition: var(--transition-fade); }
   /* 放映：只有正中那個出 play（user 2026-11-23：兩邊的即便是影片也不出）；總覽照常出 */
   .works[data-mode="slideshow"] .work:not([data-pos="0"]) .work-hit .icon { opacity: 0; filter: blur(var(--blur)); }

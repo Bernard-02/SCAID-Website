@@ -31,6 +31,11 @@ function setZh(el, text) {
   out.push(text.slice(at));
   el.replaceChildren(...out);
 }
+// 這段字的語言跟頁面的不一樣＝標 lang，報讀才用對的語音念（WCAG 3.1.2）：英文版裡沒填英文、退回中文的；中文版裡整段只有英文的（只填英文的獎項、Email…）。
+// 只看顯示的字：中文字比英文字母多＝中文；沒有中文字、有英文詞＝英文；其他（數字、日期、中英混著）＝不標、照頁面的。只管走 applyLang 的字（有 data-en 的）
+const HAN = /[⺀-鿿豈-﫿]/g, LATIN = /[A-Za-z]/g;
+/** @param {string} text */
+const langOf = (text) => { const c = text.match(HAN)?.length || 0, l = text.match(LATIN)?.length || 0; return c > l ? 'zh-Hant' : !c && l > 1 ? 'en' : ''; };
 // 每個元素上次寫進去的「語言＋字」：一樣就不重寫（換頁時 applyLang 會被叫好幾次，重寫＝item-marquee 的 MutationObserver 每次都整串重量）
 /** @type {WeakMap<Element, string>} */
 const shown = new WeakMap();
@@ -45,6 +50,8 @@ export function applyLang(root = document) {
     if (shown.get(el) === lang + v) return;
     shown.set(el, lang + v);
     if (lang === 'en') el.textContent = v; else setZh(el, v);
+    const own = langOf(v);
+    if (own && own !== document.documentElement.lang) el.lang = own; else el.removeAttribute('lang');
   });
   // 報讀名稱（aria-label）也跟語言走（user 2026-11-25：「報讀要用英文」）：aria-label 寫中文、英文寫 data-en-label；JS 自己設的走下面 setLabel
   /** @type {NodeListOf<HTMLElement>} */ (root.querySelectorAll('[data-en-label]')).forEach(el => {
@@ -53,10 +60,11 @@ export function applyLang(root = document) {
   });
   // 後台的圖的 alt（cms-pages.js imgAttrs：那一則／那一段的標題）也跟語言走
   /** @type {NodeListOf<HTMLElement>} */ (root.querySelectorAll('[data-en-alt]')).forEach(el => el.setAttribute('alt', (lang === 'en' ? el.dataset.enAlt : el.dataset.zhAlt) || ''));
-  // 切換鈕顯示「要切過去」的語言；報讀名稱也跟著換
+  // 切換鈕顯示「要切過去」的語言。報讀名稱＝看到的那個字（不另掛 aria-label：原本「切換為英文」裡沒有畫面上的「EN」＝語音控制說「按 EN」對不到，WCAG 2.5.3）；
+  // lang＝那個字自己的語言，報讀才念得對
   root.querySelectorAll('.lang-btn').forEach(b => {
     b.textContent = lang === 'en' ? '中文' : 'EN';
-    b.setAttribute('aria-label', lang === 'en' ? 'Switch to Chinese' : '切換為英文');
+    b.setAttribute('lang', lang === 'en' ? 'zh-Hant' : 'en');
   });
 }
 

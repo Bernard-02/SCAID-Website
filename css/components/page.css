@@ -234,6 +234,9 @@
   @media (hover: hover) and (prefers-reduced-motion: no-preference) {
     .item-row p { white-space: nowrap; overflow: hidden; }
     .item-row p.is-clipped { text-shadow: var(--loop) 0 currentColor; }
+    /* 不能點的列（沒有詳細頁的老師、沒填官網的企業、師資詳細頁的頁頭…）照常折行：這種列鍵盤停不到＝被切掉的字只有滑鼠 hover 看得到、
+       詳細頁的頁頭連 hover 都沒有（WCAG 2.1.1；2026-12-03） */
+    div.item-row p { white-space: normal; overflow: visible; }
   }
   .item-thumb { aspect-ratio: 1; }   /* 沒圖＝方形的佔位（直條跑馬燈，下面）；有圖＝照圖的比例，再下面 */
   /* 沒圖的佔位（清單縮圖、師資詳細頁的照片）＝一排直條跑馬燈，不是灰底（user 2026-11-27：「用nav btn的那個stroke，將寬度固定，然後高度根據box的高度而撐滿，
