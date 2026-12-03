@@ -107,16 +107,18 @@ async function playlist(id) {
   }
 }
 
-/** 後台：單例 works 的播放清單＋圖片欄位（files M2M，一列 { directus_files_id }；只收圖片檔、檔案刪掉了＝null 不出）；兩個都沒有＝null @returns {Promise<Work[] | null>} */
-async function fromCms() {
+/** 後台：單例 works 的播放清單＋圖片欄位（files M2M，一列 { directus_files_id }；只收圖片檔、檔案刪掉了＝null 不出）；兩個都沒有＝null
+ *  @param {[string, string]} name 頁名 [中, 英]（圖的替代文字用） @returns {Promise<Work[] | null>} */
+async function fromCms(name) {
   const f = 'images.directus_files_id';
   const page = await cmsGet(`works?fields=playlists,${f}.id,${f}.type,${f}.width,${f}.height,${f}.description`).catch(() => null);
   const ids = (Array.isArray(page?.playlists) ? page.playlists : []).map(p => listId(p?.url)).filter(Boolean);
   const videos = (await Promise.all([...new Set(ids)].map(playlist))).flat();
   /** @type {Work[]} */
   const images = (Array.isArray(page?.images) ? page.images : []).map(j => j?.directus_files_id).filter(x => x?.id && /^image\//.test(x.type || ''))
-    // 替代文字＝後台那個檔的「說明」；沒填＝「作品 n」（n＝後台的順序，中英各一個）：空的話每張圖都沒有名字、總覽的鈕全叫「放大」（WCAG 1.1.1；2026-12-03：56 張裡 55 張沒填）
-    .map((x, i) => ({ kind: 'image', src: assetUrl(x), w: x.width, h: x.height, title: x.description || `作品 ${i + 1}`, titleEn: x.description || `Work ${i + 1}` }));
+    // 替代文字比照其他後台的圖（同 SCCD）＝它屬於誰就用誰的標題、不另外寫：作品的圖屬於這一頁＝頁名＋第幾張（「作品 3」，同關於的輪播「標題＋第幾張」；n＝後台的順序）。
+    // 那個檔在後台有填「說明」＝用說明（選填）。原本只看說明、沒填就是空的＝每張圖沒有名字、總覽的鈕全叫「放大」（WCAG 1.1.1；2026-12-03：56 張裡 55 張）
+    .map((x, i) => ({ kind: 'image', src: assetUrl(x), w: x.width, h: x.height, title: x.description || `${name[0]} ${i + 1}`, titleEn: x.description || `${name[1]} ${i + 1}` }));
   return images.length + videos.length ? [...images, ...videos] : null;
 }
 
@@ -370,7 +372,8 @@ export function initWorks() {
   render();
   watchBars();
   restart();
-  return fromCms().then(items => {
+  const h1 = /** @type {HTMLElement | null} */ (root.querySelector(':scope > h1'));   // 頁名（介面文字 nav.works，後台改得到）
+  return fromCms([h1?.dataset.zh || h1?.textContent?.trim() || '作品', h1?.dataset.en || 'Works']).then(items => {
     if (!items || !list.isConnected) return;
     stopVideo();
     const W = Math.min(2000, Math.max(600, Math.ceil(root.clientWidth * (devicePixelRatio || 1) / 200) * 200));   // 內文欄寬 × 螢幕倍率、取到 200 的倍數（上面 sized）

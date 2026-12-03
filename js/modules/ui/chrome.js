@@ -638,6 +638,9 @@ export function initChrome() {
     if (t.closest('.figure-ctrl')) return;   // 控制列的空隙、音量拉桿：不算「點旁邊」
     const shot = t.closest('.album button');
     if (shot) { openGallery(shot, e); return; }
+    // 鍵盤選到的「放大封面」（下面 toggle 補的那顆）＝同滑鼠點封面：封面是那一組的第一張、後面接相簿
+    const cov = t.closest('.cover-btn');
+    if (cov) { const img = cov.parentElement?.querySelector(':scope > summary .item-thumb img'); if (img) openGallery(img, e); return; }
     if (t.closest('#figure-dialog')) { closeFigure(); return; }   // 放大後點任何地方都關（X 也是）
     // 選單的選項在捲動框兩端糊掉的那段裡＝不能點（user 2026-11-25：「模糊的那個選項也不能點」；同不能 hover，item-marquee.js fogged）：擋下來＝不換頁
     // （router 看到 defaultPrevented 放行）、選單照開著，捲清楚了才點得到。只擋滑鼠／觸控（detail > 0）：鍵盤 Tab 過去瀏覽器只把它捲到框的邊＝還在糊的那段，Enter 要照常
@@ -667,6 +670,20 @@ export function initChrome() {
     if (!cover || !img) return;
     e.preventDefault(); e.stopPropagation();
     openGallery(img, e);
+  }, true);
+  // 鍵盤也放大得了封面（user 2026-12-03：「accordion打開之後，可以用鍵盤select到這個封面，按下enter開啓lightbox」；原本只有滑鼠點得到，
+  // 沒相簿的那則鍵盤沒有別的路，WCAG 2.1.1）：有封面的那則一打開，那一列後面補一顆看不見的鈕「放大封面」（.cover-btn）——在展開的內容裡＝收著的時候不在 Tab 順序。
+  // Tab 從那一列走到它＝焦點框畫在封面上（page.css），Enter／空白鍵＝開 lightbox（上面 click 委派）。
+  // 不直接讓封面停焦點：封面在 summary 裡，summary 自己就是一顆鈕、裡面再放停得到焦點的東西＝報讀軟體可能碰不到（axe nested-interactive，WCAG 4.1.2；先這樣做、被它擋下來）。
+  // toggle 不冒泡＝capture
+  document.addEventListener('toggle', (e) => {
+    const d = e.target;
+    if (!(d instanceof HTMLDetailsElement) || !d.open || d.querySelector(':scope > .cover-btn')) return;
+    const summary = d.querySelector(':scope > summary');
+    if (!summary?.querySelector('.item-thumb img')) return;
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'cover-btn sr-only'; setLabel(b, '放大封面', 'Enlarge cover');
+    summary.after(b);
   }, true);
   document.addEventListener('keydown', (e) => {
     // Esc：只收選單；首頁展開的 news 只有底列那顆收得回去（user 2026-12-02）。放大 dialog 開著＝Esc 只關 dialog（原生）

@@ -1335,11 +1335,13 @@ const menuGo = async (page, href) => { await openMenu(page); await page.waitForT
   { const nb = await rect(d, '.news-btn'); await d.mouse.click(nb.left + nb.width / 2, nb.cy); await d.mouse.move(1100, 400); }
   assert(await d.waitForFunction(() => !document.documentElement.classList.contains('news-open'), null, { timeout: 2000 }).then(() => true, () => false) && !(await has(d, 'menu-open')),
     '首頁展開：點底列正中那顆＝收回去');
-  // 捲軸跟著清單淡掉、滑完才藏（user 2026-11-23：「news 離開的時候，scrollbar 的消失也是 fade out 才對」）：逐幀記 opacity，藏起來了＝null
+  // 捲軸跟著清單淡掉、滑完才藏（user 2026-11-23：「news 離開的時候，scrollbar 的消失也是 fade out 才對」）：每 10ms 記一次 opacity，藏起來了＝null。
+  // 照時間取樣、不照幀（2026-12-03 改；原本每一幀記一次、要量到 ≥ 3 幀）：這支 WebKit 是軟體繪圖，整輪跑到這裡淡的那 0.4 秒只畫得出 2～5 幀＝機器一忙就不到 3
+  // （同一份程式五輪量到 5、3、5、2、2；單獨拿出來跑也量過 2）——要守的是「有在淡、不是直接不見」，跟畫了幾幀無關
   { const fo = await d.evaluate(() => new Promise(res => { const t = /** @type {HTMLElement} */ (document.getElementById('custom-scrollbar-thumb')), out = /** @type {(number | null)[]} */ ([]);
-      const tick = () => { const cs = getComputedStyle(t); out.push(cs.display === 'none' ? null : Number(cs.opacity)); if (out.at(-1) !== null && out.length < 150) requestAnimationFrame(tick); else res(out); }; tick(); }));
+      const tick = () => { const cs = getComputedStyle(t); out.push(cs.display === 'none' ? null : Number(cs.opacity)); if (out.at(-1) !== null && out.length < 400) setTimeout(tick, 10); else res(out); }; tick(); }));
     const mid = fo.filter(o => o !== null && o > 0.05 && o < 0.95).length;
-    assert(fo.at(-1) === null && mid >= 3 && fo.every((o, j) => j === 0 || o === null || o <= /** @type {number} */ (fo[j - 1]) + 0.001), `首頁收回去：捲軸跟著淡出、滑完才藏（淡的途中 ${mid} 幀、共 ${fo.length} 幀）`); }
+    assert(fo.at(-1) === null && mid >= 3 && fo.every((o, j) => j === 0 || o === null || o <= /** @type {number} */ (fo[j - 1]) + 0.001), `首頁收回去：捲軸跟著淡出、滑完才藏（淡的途中取樣到 ${mid} 次、共 ${fo.length} 次）`); }
   // 底列正中那顆也跟著淡掉、淡完藏起來（等在捲軸那段後面：先等的話捲軸已經淡完、量不到途中的幀）
   assert(await d.waitForFunction(() => getComputedStyle(/** @type {Element} */ (document.querySelector('.news-btn'))).visibility === 'hidden', null, { timeout: 2000 }).then(() => true, () => false), '收回去：底列正中那顆淡掉、淡完藏起來');
   await d.keyboard.press('Escape');
@@ -2039,6 +2041,18 @@ const menuGo = async (page, href) => { await openMenu(page); await page.waitForT
     await d.click('.figure-close');
     await d.waitForFunction(() => !(/** @type {HTMLDialogElement} */ (document.getElementById('figure-dialog')).open));
     assert(await d.$eval('details >> nth=1', el => el.open), '動態：X 關掉、那一則還開著');
+    // 鍵盤也放大得了封面（user 2026-12-03：「accordion打開之後，可以用鍵盤select到這個封面，按下enter開啓lightbox」）：打開的那則、那一列後面補一顆看不見的鈕
+    // （.cover-btn；不放在 summary 裡——summary 自己是鈕，裡面再放停得到焦點的東西 axe 會擋），Enter＝開 lightbox（封面＝那一組的第一張）、那則不收、Esc 關了焦點回到它。
+    // 焦點框畫在封面上（page.css）＝用 Edge 看過；這裡不按 Tab（WebKit 的 Tab 停不停鈕看系統設定）、直接聚焦
+    { const kb = await d.$eval('details[open] > .cover-btn', b => ({ name: b.getAttribute('aria-label'), after: b.previousElementSibling?.tagName, inSummary: !!b.closest('summary'), thumbTab: document.querySelector('details[open] summary .item-thumb')?.getAttribute('tabindex') })).catch(() => null);
+      await d.focus('details[open] > .cover-btn').catch(() => {}); await d.keyboard.press('Enter');
+      await d.waitForFunction(() => /** @type {HTMLDialogElement} */ (document.getElementById('figure-dialog')).open, null, { timeout: 3000 }).catch(() => {});
+      const shown = await cur(), still = await d.$eval('details >> nth=1', el => el.open);
+      await d.keyboard.press('Escape');
+      await d.waitForFunction(() => !(/** @type {HTMLDialogElement} */ (document.getElementById('figure-dialog')).open));
+      const back = await d.evaluate(() => String(document.activeElement?.className));
+      assert(!!kb && kb.name === '放大封面' && kb.after === 'SUMMARY' && !kb.inSummary && kb.thumbTab === null && shown === '2-cover' && still && back === 'cover-btn sr-only',
+        `動態：鍵盤選得到「放大封面」（那一列後面的鈕、不在 summary 裡）、Enter 開 lightbox（封面）、那則不收、Esc 後焦點回來（${JSON.stringify(kb)}；${shown}；焦點 ${back}）`); }
     // 打開的那則點封面縮圖＝放大封面、封面是那一組的第一張（後面接相簿，可左右切；user 2026-11-19）、那一則不收；收著的那則點封面＝照常展開
     await d.click('details[open] summary .item-thumb');
     await d.waitForFunction(() => /** @type {HTMLDialogElement} */ (document.getElementById('figure-dialog')).open);

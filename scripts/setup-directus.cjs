@@ -287,7 +287,8 @@ const SPEC = {
     meta: { icon: 'newspaper', group: 'home_folder', translations: zh('News'), display_template: '{{date}} {{title_zh}}',
       note: '首頁點底列展開的那串（一則一個摺疊，點開＝說明、相簿、附件），依日期新到舊；底列跑馬燈＝最新的 8 則' },
     // 說明 summary_*：user 2026-11-24 刪過一次（那時首頁只有標題），2026-11-27 入學併進來又加回來＝點開的第一段
-    fields: [str('title_zh', '標題（中）', {}, 'full'), strEn('title_en', '標題（英）'),
+    // 標題（中）必填（user 2026-12-03：「後臺設成必填」）：中英都空的那則，底列少一個、清單照出一列＝底列第 i 則對不上清單第 i 則（英文空＝退中文、不用必填）
+    fields: [str('title_zh', '標題（中）', { required: true }, 'full'), strEn('title_en', '標題（英）'),
       { ...date('date', '日期'), schema: { is_nullable: false } }, date('end_date', '結束日期（選填，跨天才填）'),
       image('image', '圖片（那一列的縮圖，選填）'),
       multi('summary_zh', '說明（中，選填，點開的第一段）'), multi('summary_en', '說明（英，選填）', { note: EN_NOTE }),

@@ -445,6 +445,10 @@
      佔位框的列少了這半個行距）。手機圖在上、字在下＝摘要的底是字，不用補 */
   .fold-body > .album.is-ready + * { margin-top: var(--lead); }
   @media screen(md) { details:has(> summary > .item-thumb) > .fold-body { padding-top: calc(var(--spacing-sm) + var(--lead)); } }
+  /* 鍵盤選到「放大封面」（打開的那則、那一列後面一顆看不見的鈕，chrome.js .cover-btn；user 2026-12-03：「可以用鍵盤select到這個封面，按下enter開啓lightbox」）
+     ＝焦點框畫在封面上；鈕自己只有 1px、不畫 */
+  .cover-btn:focus-visible { outline: none; }
+  html:not(.input-touch) details:has(> .cover-btn:focus-visible) > summary .item-thumb { outline: 2px solid var(--theme-fg); outline-offset: 2px; }
   /* 內容整片模糊＋疊白的時候（選單、放大 dialog 開著；條件同 chrome.css）：相簿、輪播（關於、作品放映）兩側的模糊那層淡掉——
      它是 backdrop-filter，包在有 filter／opacity 的內容裡，有的瀏覽器會畫成沒疊到白（user 2026-11-24：「點擊 gallery 的時候，這個 blur 會去掉白色的 overlay」）；
      整片都糊了也用不著 */
