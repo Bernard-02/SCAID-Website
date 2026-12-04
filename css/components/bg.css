@@ -6,15 +6,19 @@
 @layer components {
   body { isolation: isolate; }   /* body 自己一個 stacking context：z -1 的畫布才會在 body 底色上面、不是掉到它後面 */
   /* 白天 80%（user 2026-11-27：「白天的顔色濃度，我覺得可以調整多一點，目前是70%？可以改成80%」）、夜晚照舊 70% */
-  /* 夜晚的底是藍的（--color-blue，user 2026-12-02），光＝粉 #f4b3c6（同一天：先是幾種光裡抽一種，比完「決定了，就用粉色好了」）：畫布沒有光的地方是透明的、有光的地方是那個顏色
+  /* 夜晚的底是藍的（--color-blue，user 2026-12-02），光＝淡藍 #a4c8e1（2026-12-04 起；原本粉 #f4b3c6，同一天：先是幾種光裡抽一種，比完「決定了，就用粉色好了」）：畫布沒有光的地方是透明的、有光的地方是那個顏色
      （bg-shaders.js 的 + ONE）＝直接蓋在 body 的藍上，不混色——用加的（screen）橙色在藍底上會變成藕色。濃度 100%：不到 100 就是色票混了底的藍
      （70%＝橙變成磚色；11-27～12-02 夜晚是 70%，那時是黑底上加的光）。白天照舊：畫布自己是白紙、80% */
-  html[data-theme="dark"] .bg { --bg-dense: 1; }
+  /* 白天（user 2026-12-04：粉底黑字、藍的光；同一天底換成淡藍 #a4c8e1）＝同夜晚：藍的光直接蓋在 body 的底色上、沒有光的地方透明，濃度 100%（白天原本是畫布自己畫白紙、80%） */
+  /* 作品頁（<html data-black>：黑底白字，user 2026-12-04：「作品頁面改成黑底，白字，brush是原始的光」）：光＝原來的光（bg.js showMode；代碼自己的藍白光），
+     這時畫布是不透明的黑＋光 → 用加的（screen）疊在黑的頁面上：黑的地方不動、有光的地方亮起來——進出作品頁底色在過場時（白或藍 ↔ 黑）畫布不會先整片變黑。
+     （screen 在藍底上會讓暖色的光變色才換掉的；黑底上加出來就是光本身的顏色。）濃度 70%＝11-26 定的、當時夜晚就是黑底上這種光 */
+  html[data-theme="dark"][data-black] .bg { --bg-dense: 0.7; mix-blend-mode: screen; }
   /* 高＝網址列收起來時的畫面高（lvh），不是 inset: 0（user 2026-11-27 手機回報「滑動的時候，畫面會閃，且這個筆刷在滑動時沒有連續性」：
      手機一捲網址列就收放＝畫布跟著變高、bg.js 整張重建＝光清空、這一筆斷掉）。網址列在的時候底下多出來的那截被它蓋著。vh 是不認 lvh 的瀏覽器的備援 */
   /* object-fit：框跟畫布裡的那張圖不一樣大的時候（bg.js 檔尾：app 內建瀏覽器的工具列收放＝框變矮，畫布不重配；其他的大小變化＝停了才重配）
      圖不壓扁、貼著頂、多的切掉（user 2026-12-01：LINE 的內建瀏覽器上下捲「頁面會突然關燈一下」） */
-  .bg { --bg-dense: 0.8; position: fixed; top: 0; left: 0; z-index: -1; width: 100%; height: 100vh; height: 100lvh; object-fit: cover; object-position: top; pointer-events: none; opacity: var(--bg-dense); transition: var(--transition-fade); }
+  .bg { --bg-dense: 1; position: fixed; top: 0; left: 0; z-index: -1; width: 100%; height: 100vh; height: 100lvh; object-fit: cover; object-position: top; pointer-events: none; opacity: var(--bg-dense); transition: var(--transition-fade); }
   /* 選單或放大 dialog 開著：背景當內容處理（同 chrome.css #page-content 那兩條：模糊＋疊白；user 2026-11-21）。選單開著照樣可以畫（user 2026-11-22），
      dialog 開著 bg.js 不畫新的。selector 的寫法同 chrome.css .top-blur::after 那條 */
   html:is(.menu-open, :has(#figure-dialog[open]:not(.is-closing))) .bg { filter: blur(var(--blur)); opacity: calc(var(--bg-dense) * 0.4); }

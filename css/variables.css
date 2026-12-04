@@ -13,11 +13,15 @@
   --color-black: #000000;
   --color-white: #FFFFFF;
   /* 主色（user 2026-12-02：「白天的字跟logo svg，都改成這個顔色。然後夜晚則是文字跟logo svg是白色，但背景是這個顔色」）：
-     白天＝白底藍字、夜晚＝藍底白字（原本黑白）。換顏色＝這一行＋下面兩處 46, 80, 144（--theme-fg-rgb／--theme-bg-rgb）＋夜晚的 --light-gray */
-  --color-blue: #2e5090;
+     夜晚＝藍底白字（原本黑白；白天 12-02～12-04 是白底藍字，現在是粉底黑字、見下一行）。換顏色＝這一行＋夜晚的 --theme-bg-rgb（18, 10, 143）＋夜晚的 --light-gray＋bg.js PALS 的 blue（白天的光）。
+     2026-12-04 從 #2e5090 換成 #120a8f（user：「我想要品牌的藍色改成：120a8f」） */
+  --color-blue: #120a8f;
+  /* 白天的底（user 2026-12-04：「我想要白天的背景改成粉色，字是黑色，然後brush是藍色」）＝夜晚筆刷那個顏色（bg.js LIGHT）：白天＝淡藍底黑字、藍的光。
+     同一天從粉 #f4b3c6 換成淡藍（user：「我想要把粉色改成A4C8E1」；原本叫 --color-pink）。換顏色＝這一行＋白天的 --theme-bg-rgb＋白天的 --light-gray＋bg.js PALS 的 sky */
+  --color-sky: #a4c8e1;
 
-  /* 淺灰底：灰底元件一律用這個（Tailwind bg-light-gray） */
-  --light-gray: #f2f2f2;
+  /* 淺灰底：灰底元件一律用這個（Tailwind bg-light-gray）；白天＝淡藍底壓暗 5%（同原本白底上的 #f2f2f2） */
+  --light-gray: #9cbed6;
 
   /* ===== Typography ===== */
   /* 英文 JetBrains Mono（自架 fonts/jetbrains-mono/，@font-face 在 typography.css）、中文 Glow Sans TC Compressed（未來熒黑，自架切片 fonts/glow-sans-tc-compressed/font.css）；
@@ -107,10 +111,10 @@
   --transition-fade: opacity var(--dur-fade) var(--ease-standard), filter var(--dur-fade) var(--ease-standard);
 
   /* ===== Theme tokens：元件一律用 var(--theme-fg)／var(--theme-bg)，深色模式只換這組 ===== */
-  --theme-fg: var(--color-blue);
-  --theme-bg: var(--color-white);
-  --theme-fg-rgb: 46, 80, 144;
-  --theme-bg-rgb: 255, 255, 255;
+  --theme-fg: var(--color-black);
+  --theme-bg: var(--color-sky);
+  --theme-fg-rgb: 0, 0, 0;
+  --theme-bg-rgb: 164, 200, 225;
 }
 
 /* ===== 深色模式（user 2026-11-21；選單 EN 上面那顆 .theme-btn 切，chrome.js）：藍底白字（2026-12-02 前黑底）、灰底佔位換成淺一點的藍。
@@ -120,13 +124,27 @@
   --theme-fg: var(--color-white);
   --theme-bg: var(--color-blue);
   --theme-fg-rgb: 255, 255, 255;
-  --theme-bg-rgb: 46, 80, 144;
-  --light-gray: #43629b;   /* 藍底疊一成白（原本黑底上的 #1f1f1f 在藍底上是一塊髒灰） */
+  --theme-bg-rgb: 18, 10, 143;
+  --light-gray: #2a239a;   /* 藍底疊一成白（原本黑底上的 #1f1f1f 在藍底上是一塊髒灰） */
+}
+/* 作品頁＝黑底白字（user 2026-12-04：「作品頁面改成黑底，白字，brush是原始的光」；12-02 主色改藍之後它跟著夜晚變成藍底）：夜晚那組再把底換成黑。
+   <html data-theme="dark" data-black>＝chrome.js syncPageTheme 進作品頁掛、離開拿掉（跟深淺一起過場）；直接開 works.html＝<head> 的 inline script 先掛 */
+:root[data-theme="dark"][data-black] {
+  --theme-bg: var(--color-black);
+  --theme-bg-rgb: 0, 0, 0;
+  --light-gray: #1f1f1f;
 }
 
 /* ===== 大尺寸手機 ≥414（iPhone Plus／Max）：左右內距 20（Apple 的 layout margin；user 2026-11-22）。要寫在 ≥768 前面＝桌面蓋得掉 ===== */
 @media (min-width: 414px) {
   :root { --container-padding: 1.25rem; }
+}
+
+/* --rail-w 取整數 px（user 2026-12-04 回報：iPhone 上首頁 news 摺疊開合的途中，標題、副標（16 Pro 連內容）往右跳一下、動完回來）：
+   半欄是小數（375 寬＝36.875），內文左緣落在小數 px 上；Safari 動畫時把那一則升成圖層、圖層對齊像素＝整塊位移。
+   取整數＝左緣在整數 px、升不升圖層都一樣。logo 寬也吃它＝兩邊一起對齊。不支援 round() 的瀏覽器照上面的小數 */
+@supports (width: round(1px, 1px)) {
+  :root { --rail-w: round(calc((100vw - 2 * var(--container-padding) - 3 * var(--spacing-gutter)) / 8), 1px); }
 }
 
 /* 斷點的名字（desk／md／lp…）＝tailwind.config.js 的 screens。分兩種（user 2026-12-02 橫向手機）：

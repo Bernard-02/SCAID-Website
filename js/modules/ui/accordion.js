@@ -48,8 +48,9 @@ function tween(d, closing, easing, snap = false) {
   if (!closing) d.open = true;
   const to = (closing ? summary : d).getBoundingClientRect().height;
   // 只切上下：左右跟展開完一樣（內容淡入的模糊、超出框的東西不會補間時被切、補間完才冒出來）。
-  // （11-24～25 下緣多留過 1.5rem＝相簿兩側的模糊往下暈出去的那段；2026-11-25 相簿的模糊不往上下暈了＝拿掉。）原本 overflowY: clip
-  d.style.clipPath = 'inset(0 -100vw)';
+  // 用 overflow-y: clip、不用 clip-path（2026-12-04：clip-path 在 Safari 會把整則升成一張比畫面寬三倍的遮罩圖層，iPhone 上標題跟著位移一下；
+  // 11-24～25 用 clip-path 是為了下緣多留 1.5rem 給相簿的模糊，那段 11-25 就拿掉了）
+  d.style.overflowY = 'clip';
   // 一前一後（見檔頭）：展開＝高度先、淡入等它長到 FADE_AT（高度本來就到了＝不等）；收起＝淡出先、高度等它淡完（掉頭時內容已經淡了幾成＝只等那幾成）。
   // fill both：等的那段停在起點、跑完到收尾之間停在終點，不會閃
   const grow = Math.abs(to - from) > 0.5 ? DUR.medium * 1000 * FADE_AT : 0, shown = Math.max(0, ...fromO.map(Number));
@@ -70,7 +71,7 @@ function tween(d, closing, easing, snap = false) {
   Promise.all(anims.map(a => a.finished)).then(() => {
     if (running.get(d) !== anims) return;
     if (closing) { d.open = false; d.classList.remove('is-closing'); }
-    d.style.clipPath = '';
+    d.style.overflowY = '';
     d.style.height = '';
     anims.forEach(a => a.cancel());
     running.delete(d);

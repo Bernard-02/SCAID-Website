@@ -4,6 +4,7 @@
  * 內含子元素的要拆成各自的 span）。頁面內容之後接 Directus 再依 lang 抓對應欄位。
  */
 import { DUR, fadeSwap } from './motion.js';
+import { logoLangOut, logoLangIn } from './logo.js';
 import { prefersReducedMotion } from './reduce-motion.js';
 
 const KEY = 'scaid:lang';
@@ -31,6 +32,11 @@ function setZh(el, text) {
   out.push(text.slice(at));
   el.replaceChildren(...out);
 }
+// 中文字體的空格在基本拉丁那一片（400-103／500-103.woff2，各約 17KB），瀏覽器要等畫面上第一次出現那個字重的 .cjk-sp 才去抓，
+// 抓到之前先用系統字體的空格（窄約 0.18em）、抓到那一下後面的字整串往右跳。首頁 news 的標題就是這樣：清單展開才第一次出現 Medium 的空格，
+// 手機上剛好在閃完、打開那一則時抓到（user 2026-12-04：「highlight之後打開時，整個news會往右邊移動一點，造成抖動的感覺」）→ 開站就先抓。
+// Bold（b／strong）很少有中英混排，沒先抓
+for (const w of [400, 500]) document.fonts?.load(`${w} 1em "Glow Sans TC Compressed"`, ' ').catch(() => {});
 // 這段字的語言跟頁面的不一樣＝標 lang，報讀才用對的語音念（WCAG 3.1.2）：英文版裡沒填英文、退回中文的；中文版裡整段只有英文的（只填英文的獎項、Email…）。
 // 只看顯示的字：中文字比英文字母多＝中文；沒有中文字、有英文詞＝英文；其他（數字、日期、中英混著）＝不標、照頁面的。只管走 applyLang 的字（有 data-en 的）
 const HAN = /[⺀-鿿豈-﫿]/g, LATIN = /[A-Za-z]/g;
@@ -80,14 +86,18 @@ export function setLabel(el, zh, en) {
 async function toggle() {
   try { localStorage.setItem(KEY, getLang() === 'en' ? 'zh' : 'en'); } catch {}
   const html = document.documentElement, still = prefersReducedMotion(), wait = () => new Promise(r => setTimeout(r, DUR.fade * 1000));
-  if (!still) { html.classList.add('strokes-out'); await wait(); }
+  // logo 不跟著淡：同一段時間先收成一條帶、換完字再打開（user 2026-12-04；logo.js logoLangOut／logoLangIn）
+  if (!still) html.classList.add('strokes-out');
+  await Promise.all([still || wait(), logoLangOut()]);
   html.classList.add('lang-swap');   // 底列的動態這次也跟著整個畫面淡（chrome.css）
   await fadeSwap(() => {
     applyLang();
     document.dispatchEvent(new Event('scaid:lang'));   // 底列的動態從頭跑（chrome.js restartNews）、分頁標題跟著換（ui-labels.js syncTitle）
   });
   html.classList.remove('lang-swap');
-  if (!still) { html.classList.replace('strokes-out', 'strokes-in'); await wait(); html.classList.remove('strokes-in'); }
+  if (!still) html.classList.replace('strokes-out', 'strokes-in');
+  await Promise.all([still || wait(), logoLangIn()]);
+  if (!still) html.classList.remove('strokes-in');
 }
 
 export function initLang() {

@@ -69,11 +69,11 @@
      沒有回頁頂的那一格了（同一天：「新的版本就不能通過點擊左邊的nav回到頂部了」；11-25～12-01 有導言的頁最上面多一格 .section-nav-top＝導言、點了回頁頂）。
      一格的框＝矩形本身的高、格與格之間＝nav 的 gap sm（user 2026-11-25：「這個anchor 之間的gap改成xs好了，然後我發現它是有自己的box，我想要以這個高度爲主」→ 同一天改 sm：「nav 之間的gap是sm」；
      原本按鈕上下各留 0.25em 內距、矩形之間看起來 0.5em）。
-     只有矩形、沒有上下 chevron（user 2026-11-18）：全部排得進（起始線～底列上緣那一帶）＝不動；
-     排不進＝整串往上移到目前那格看得到，超出那一帶的點不到；還有格子沒露出來的那一頭淡出、不是一刀切
-     （user 2026-12-02 橫向手機：「nav…如果過長的話，就要加上底部的fade才對」——畫面矮＝底下那幾格直接切在 menu 鈕上面、跟它連成一串。
-     上面也是：整串上移之後頂端被切掉的那一頭，同選單的捲動框「有東西捲過去的那一邊才淡出」；排得進＝兩頭都不淡）。
-     格數 --n、目前由上往下第幾格 --i 由 section-nav.js 給，其餘這裡算（視窗高怎麼變都不用 JS 重量） */
+     只有矩形、沒有上下 chevron（user 2026-11-18）。矩形放在捲動框 .section-nav-box（比照選單；user 2026-12-04：「我想要nav 比照menu的做法：點擊會center，也可以scroll」，
+     手機、PC 都是）：框高最多到 --nav-h、排不進就自己捲；點了／目前那段換了＝那一格捲到框的正中（section-nav.js）；
+     有東西捲過去的那一頭淡出 min(--f, 捲過去多少)（同選單；2026-12-02 橫向手機：「nav…如果過長的話，就要加上底部的fade才對」）。
+     導覽本身照舊是高 0 的 sticky 錨點、寬＝矩形；框掛在它底下、左右多出按鈕的內距（--nav-pad：好點、不被捲動框切掉）。
+     原本（12-02）排不進＝整串上移讓目前那格看得到、不能捲 */
   /* 選單開著收起來（user 2026-11-21）：網站 fade，淡完才 hidden；收選單＝淡回來 */
   .section-nav { transition: var(--transition-fade), visibility 0s; }
   html.menu-open .section-nav { opacity: 0; visibility: hidden; filter: blur(var(--blur)); transition: var(--transition-fade), visibility 0s var(--dur-fade); }
@@ -81,49 +81,46 @@
     @apply text-md;
     grid-area: 1 / 1;          /* 明確放 col 1 row 1：詳細頁的返回鈕也在這格，不能被自動排擠到別欄 */
     position: sticky;
-    --dot-h: 1.6em;            /* 一格高＝矩形的高（框不留上下內距） */
     --nav-y: var(--top-h);
+    --nav-pad: 0.6em;          /* 按鈕左右的內距＝好點（觸控撐大，下面 pointer: coarse） */
     top: var(--nav-y);
-    gap: var(--spacing-sm);
     height: 0;
     align-self: start;
     width: 0.45em;
-    flex-direction: column;
-    align-items: center;
-    justify-content: flex-start;   /* 高 0 → 整串往下溢出 */
-    /* --nav-h＝可排的高＝錨點到 menu 鈕的骨牌上面隔一段 lg（dvh 才對得上 sticky）；--nav-over＝整串比它長多少（排得進＝0）；--f＝淡出那一段多長（同選單的捲動框）。
-       目前那格的底超出去多少就整串上移多少（排得進＝0）；排不進＝多讓底下淡出的那一段，目前那格不落在裡面。
+    /* --nav-h＝框最高多高＝錨點到 menu 鈕的骨牌上面隔一段 lg（dvh 才對得上 sticky）；--f＝淡出那一段多長（同選單的捲動框）。
        底＝骨牌的頂再往上 lg（user 2026-12-02：「這個nav 底部的fade應該要跟menu btn有更大的距離，目前感覺太靠近了」；原本到底列上緣 --bar-h＝剛好是骨牌的頂、
        淡掉的最後一格貼著它）。骨牌的頂＝畫面底往上 --bar-pad＋（底列那一行的高＋骨牌的高）÷ 2，算式同 chrome.css .site-menu 的 padding-bottom */
     --f: var(--spacing-lg);
     --nav-h: calc(100dvh - var(--bar-pad) - (max(var(--font-size-md) * var(--line-height-md), var(--block-h)) + var(--block-h)) / 2 - var(--spacing-lg) - var(--nav-y));
-    --nav-over: max(0px, var(--n, 0) * var(--dot-h) + (var(--n, 0) - 1) * var(--spacing-sm) - var(--nav-h));
-    --nav-shift: min(0px, var(--nav-h) - min(var(--f), var(--nav-over)) - (var(--i, 0) + 1) * var(--dot-h) - var(--i, 0) * var(--spacing-sm));
-    /* 切在那一帶（錨點～--nav-h，切掉的點不到）；左右放寬＝不切到觸控的可點範圍 */
-    clip-path: inset(0 -9em calc(-1 * var(--nav-h)) -9em);
   }
+  .section-nav-box {
+    position: absolute;
+    top: 0;
+    left: calc(-1 * var(--nav-pad));
+    max-height: var(--nav-h);
+    padding-bottom: 1px;   /* WebKit 的捲動位置只到整數 px：捲到底差不到 1px＝最後一格的底被切一截，多留 1px 讓它落在留白裡 */
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--spacing-sm);
+    -webkit-mask: linear-gradient(transparent, #000 min(var(--f), var(--nav-st, 0px)), #000 calc(100% - min(var(--f), var(--nav-sb, 0px))), transparent);
+            mask: linear-gradient(transparent, #000 min(var(--f), var(--nav-st, 0px)), #000 calc(100% - min(var(--f), var(--nav-sb, 0px))), transparent);
+  }
+  .section-nav-box::-webkit-scrollbar { display: none; }
   .section-nav button { flex: none; color: inherit; }
-  /* 矩形畫在 ::before，按鈕本身留內距＝好點。位移掛在按鈕上（不是 nav）→ 上面那個切的範圍留在原地 */
+  /* 矩形畫在 ::before，按鈕本身留內距＝好點 */
   /* 沒輪到的格子＝淡、不模糊（user 2026-11-21：預設不需要模糊；先試過淡＋失焦），hover／目前那格＝全黑；深淺的過場走網站 fade */
   /* 沒輪到的格子＝線框（user 2026-12-02：「沒有active的改成綫框版本，就跟圈是一樣的」＝同摺疊的空心點：線＝icon 的線、box-shadow 不用 border，理由見那條）；
      目前那格、hover＝實心，填滿用網站 fade 的時長（同摺疊打開）。原本沒輪到的＝實心淡 0.45 */
-  .section-nav-dot {
-    padding: 0 0.6em;
-    transform: translateY(var(--nav-shift));
-    transition: transform var(--dur-fast) var(--ease-standard);
-  }
+  .section-nav-dot { padding: 0 var(--nav-pad); }
+  .section-nav-dot:focus-visible { outline-offset: -2px; }   /* 外框往裡畫：捲動框會切掉框外的 */
   .section-nav-dot::before {
     content: ''; display: block; width: 0.45em; height: 1.6em;
     box-shadow: inset 0 0 0 calc(var(--block-h) * 3 / 70) currentColor;
     transition: background-color var(--dur-fade) var(--ease-standard);
-    /* 兩頭的淡出＝那一帶（錨點～底列上緣）的一條直漸層，照每一格自己在帶裡的位置切一段當遮罩：上面淡 min(--f, 上移了多少)、
-       底下淡 min(--f, 底下還有多少沒露出來)；--y＝這一格的頂離錨點多遠（--k＝第幾格，section-nav.js 給）。
-       遮罩掛在每一格、不掛在導覽上：導覽高 0，遮罩照它的框切＝什麼都不剩（mask-clip: no-clip 在 Chromium 沒用，2026-12-02 Edge 試過） */
-    --y: calc(var(--k, 0) * (var(--dot-h) + var(--spacing-sm)) + var(--nav-shift));
-    --fade: linear-gradient(transparent calc(0px - var(--y)), #000 calc(min(var(--f), -1 * var(--nav-shift)) - var(--y)),
-      #000 calc(var(--nav-h) - min(var(--f), max(0px, var(--nav-over) + var(--nav-shift))) - var(--y)), transparent calc(var(--nav-h) - var(--y)));
-    -webkit-mask: var(--fade);
-            mask: var(--fade);
   }
   .section-nav-dot[aria-current]::before { background: currentColor; }
   @media (hover: hover) {
@@ -148,7 +145,7 @@
   .back-btn .icon { display: block; font-size: var(--block-h); }   /* 同 menu 鈕骨牌的高（user 2026-11-24，icon.css） */
   /* 觸控：導覽鈕、返回鈕的可點範圍往左右撐（都在 --rail-w 那一條裡，不壓內文）；矩形／icon 位置不動 */
   @media (pointer: coarse) {
-    .section-nav-dot { padding-inline: 1em; }
+    .section-nav { --nav-pad: 1em; }
     .back-btn { --pad: 1em; }
   }
 

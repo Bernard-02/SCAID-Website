@@ -800,6 +800,11 @@
    這組自己沒有任何動畫（位置大小也沒變）＝整個切換的時長還是只看上面 root 那兩張 */
 ::view-transition-old(bar-news) { display: none; }
 ::view-transition-group(bar-news), ::view-transition-old(bar-news), ::view-transition-new(bar-news) { animation: none; }
+/* 切語言時 logo 也自己一組（user 2026-12-04：「首頁的logo在更換語言的時候，應該是做動畫改變，而不是直接fade」；logo.js logoLangOut／logoLangIn）：
+   換字那時它是一條實心的帶、新舊兩張一樣，但整個畫面的淡帶著模糊＝帶會糊一下、變淡 → 不放舊的那張、活的直接顯示 */
+html.lang-swap .site-logo { view-transition-name: site-logo; }
+::view-transition-old(site-logo) { display: none; }
+::view-transition-group(site-logo), ::view-transition-new(site-logo) { animation: none; }
 
 /* 網站 transition 的 keyframes 版（元素從 display none 出現時 transition 起不來，例：dialog 打開）：一樣帶模糊 */
 @keyframes fade-in {

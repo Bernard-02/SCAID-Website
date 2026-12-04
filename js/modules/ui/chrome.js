@@ -172,9 +172,13 @@ let lightsOff = false;
 export function syncPageTheme(page, fade = true) {
   // 沒記到（瀏覽器擋 sessionStorage）＝照時間、同 inline script：不然晚上一進來是夜晚、這裡讀到空的又把它淡回白天
   const dark = lightsOff || page === 'works' || (sessionGet(THEME_KEY) || byClock()) === 'dark';
-  if (dark === (html.dataset.theme === 'dark')) { syncTheme(); return; }
+  // 作品頁＝黑底白字、不是夜晚的藍底（user 2026-12-04：「作品頁面改成黑底，白字，brush是原始的光」；12-02 主色改藍之後它跟著夜晚變成藍底）：
+  // 夜晚那組再多掛 data-black（variables.css 把底換成黑、bg.js 把光換成原來的光）。別頁放影片的關燈照舊是夜晚的藍
+  const black = page === 'works';
+  if (dark === (html.dataset.theme === 'dark') && black === html.hasAttribute('data-black')) { syncTheme(); return; }
   const apply = () => {
     if (dark) html.dataset.theme = 'dark'; else delete html.dataset.theme;
+    html.toggleAttribute('data-black', black);
     syncTheme();
   };
   // 首頁 → 作品頁：logo 正在上移（router 掛 logo-moving），整張交叉淡化＝舊截圖的黑 logo 定在正中淡掉、白的在移＝卡、疊兩個（user 2026-11-24）→ 同關燈

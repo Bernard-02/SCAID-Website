@@ -1,1 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><path fill="#000" fill-rule="evenodd" d="M5 0h22v32H5zM16 11.5a4.5 4.5 0 1 0 0 9a4.5 4.5 0 1 0 0-9z"/></svg>
+<?xml version="1.0" encoding="UTF-8"?>
+<svg id="Layer_1" xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 265 206.11">
+  <!-- Generator: Adobe Illustrator 30.8.2, SVG Export Plug-In . SVG Version: 2.1.4 Build 7)  -->
+  <defs>
+    <style>
+      .st0 {
+        fill: #120a8f;
+      }
+    </style>
+  </defs>
+  <path class="st0" d="M132.5,0H0v206.11h265V0h-132.5ZM66.25,132.5c-16.26,0-29.44-13.18-29.44-29.44s13.18-29.44,29.44-29.44,29.44,13.18,29.44,29.44-13.18,29.44-29.44,29.44ZM198.75,132.5c-16.26,0-29.44-13.18-29.44-29.44s13.18-29.44,29.44-29.44,29.44,13.18,29.44,29.44-13.18,29.44-29.44,29.44Z"/>
+</svg>

@@ -117,13 +117,14 @@ function draw(/** @type {Look} */ a, /** @type {Look} */ b = a, type = '', e = 0
   el.dataset.kind = c.kind; el.dataset.mode = c.mode; el.toggleAttribute('data-busy', !!type);
 }
 
-// 一段一段演完 a → b
+// a → b 分兩半：收成一條帶（一行高、a 的長度）／從帶變成 b。grow＝系名文字版比一行高才有「帶往下長／縮回」那段（桌面英文版兩行剛好一個骨牌高＝不用，variables.css）——
+// 照叫的當下的尺寸算：換語言時前一半用舊語言的、後一半用新的（logoLangOut／logoLangIn）
+const grow = () => VH - SH > .5;
+const outSteps = (/** @type {Look} */ a) => a.L < 0 ? [] : a.mode === 'text' ? (a.kind === 'dept' && grow() ? ['close', 'short'] : ['close']) : ['merge'];   // 進場（骨牌貼著、沒有 stroke 區）不用先併
+const inSteps = (/** @type {Look} */ a, /** @type {Look} */ b) => [...(Math.abs(a.L - b.L) > .01 ? ['resize'] : []), ...(b.mode === 'text' ? (b.kind === 'dept' && grow() ? ['tall', 'open'] : ['open']) : ['cut'])];
 let cut = 0;   // 叫停正在演的那段（logoToStroke(true)）：加一＝下一幀就停，settle 直接切到現在該有的樣子
-async function play(/** @type {Look} */ a, /** @type {Look} */ b, slow = false) {
-  const grow = VH - SH > .5;   // 系名文字版比一行高才有「帶往下長／縮回」那段（桌面英文版兩行剛好一個骨牌高＝不用，variables.css）
-  const steps = a.L < 0 ? [] : a.mode === 'text' ? (a.kind === 'dept' && grow ? ['close', 'short'] : ['close']) : ['merge'];   // 進場（骨牌貼著、沒有 stroke 區）不用先併
-  if (Math.abs(a.L - b.L) > .01) steps.push('resize');
-  if (b.mode === 'text') steps.push(...(b.kind === 'dept' && grow ? ['tall', 'open'] : ['open'])); else steps.push('cut');
+// 一段一段演（draw 的 type）；被叫停回傳 false
+async function run(/** @type {Look} */ a, /** @type {Look} */ b, /** @type {string[]} */ steps, slow = false) {
   const c = cut;
   for (const type of steps) await new Promise(done => {
     const dur = (type === 'resize' && slow ? DUR.medium : DUR.fast) * 1000;
@@ -134,7 +135,11 @@ async function play(/** @type {Look} */ a, /** @type {Look} */ b, slow = false) 
     };
     requestAnimationFrame(frame);
   });
-  if (c !== cut) return;   // 被叫停：不畫完（settle 接著切）
+  return c === cut;
+}
+// 一段一段演完 a → b
+async function play(/** @type {Look} */ a, /** @type {Look} */ b, slow = false) {
+  if (!await run(a, b, [...outSteps(a), ...inSteps(a, b)], slow)) return;   // 被叫停：不畫完（settle 接著切）
   shown = b; draw(b);
 }
 // 一直演到「畫面上的樣子＝現在該有的樣子」；同時只跑一個。被叫停＝硬切到現在該有的樣子（同 logo 換內容本來就是硬切）
@@ -177,9 +182,9 @@ export function initLogo() {
   const q = (/** @type {string} */ s) => /** @type {HTMLElement[]} */ ([...(/** @type {HTMLElement} */ (el)).querySelectorAll(s)]);
   parts = { text: q('.logo-text')[0], word: q('.logo-word')[0], ruler: q('.logo-ruler')[0], bars: q('.logo-bars i'), band: q('.logo-band i'), blocks: q('.logo-block') };
   geometry();
-  // 手機／桌面兩套 logo 圖（寬不同）、英文版文字版的高只到英文最後一行（variables.css）：換版型、換語言＝重讀尺寸，直接畫到位
-  // （換語言本身是整個畫面 fade 過去，chrome.js fadeSwap；lang.js 改 <html lang>）
-  const refit = () => { geometry(); widths.clear(); if (shown) { shown = want(); draw(shown); } };
+  // 手機／桌面兩套 logo 圖（寬不同）、英文版文字版的高只到英文最後一行（variables.css）：換版型＝重讀尺寸，直接畫到位。
+  // 換語言＝演一次（logoLangOut／logoLangIn，lang.js）：途中（held）帶停著、不重畫；減少動態／data-logo-still 沒有 held＝照舊直接畫到位
+  const refit = () => { geometry(); widths.clear(); if (shown && !held) { shown = want(); draw(shown); } };
   matchMedia('(min-width: 768px), (orientation: landscape) and (max-height: 500px) and (hover: none)').addEventListener('change', refit);   // ＝tailwind.config.js screens.md：寬的那張 logo（橫向手機也是）
   // 只認真的換了語言：lang.js 每一頁都會重設一次（同一個值也算一筆異動）＝換頁時正在演的會被硬切
   new MutationObserver((ms) => { if (ms.some(m => m.oldValue !== root.lang)) refit(); }).observe(root, { attributes: true, attributeFilter: ['lang'], attributeOldValue: true });
@@ -217,6 +222,36 @@ export async function logoToStroke(now = false) {
   if (!el) return;
   if (now && busy) cut++;
   do { await settle(); } while (!same(shown, want()));
+}
+
+/* 換語言（lang.js toggle；user 2026-12-04：「首頁的logo在更換語言的時候，應該是做動畫改變，而不是直接fade」）：
+ * 舊語言的樣子先收成一條帶（同換內容：文字被黑從兩邊蓋回來、三行的帶縮回一行／stroke 併起來）→ 整個畫面換字（帶在新舊兩張裡一模一樣＝看不出淡）
+ * → 從帶打開成新語言的樣子（中文版的系名＝帶往下長到三行再打開；內頁 object 的名字＝帶換長度再切開）。系名的 stroke 跟語言無關＝不演。
+ * 途中 busy 一直拿著＝首頁的來回、object 換名字（settle）都等它；refit 不重畫（held） */
+/** @type {{ from: Look, release: () => void } | null} */ let held = null;
+export async function logoLangOut() {
+  if (!el || !shown || still()) return;
+  stopLoop();
+  while (busy) await busy;   // 正在演的先演完
+  /** @type {() => void} */ let release = () => {};
+  busy = new Promise(r => { release = () => r(undefined); }).finally(() => { busy = null; if (again) settle(); });
+  const from = /** @type {Look} */ (shown);
+  held = { from, release };
+  if (from.kind === 'dept' && from.mode === 'stroke') return;
+  await run(from, from, outSteps(from));
+  // 收完畫成只有一條帶、底下沒有字（tall 0）：桌面英文版的系名一行高、沒有「縮回一行」那段＝字還開著（tall 1）只是被帶蓋著，
+  // 換成中文那一刻框長成三行高、帶只蓋得住第一行＝中文那行露出來（user 2026-12-04：「從英文切換到中文，有bug，中文會被露出」）
+  draw(from, from, 'resize', 0);
+}
+export async function logoLangIn() {
+  if (!held) return;
+  const { from, release } = held; held = null;
+  geometry(); widths.clear();
+  const to = want();
+  if (from.kind === 'dept' && from.mode === 'stroke') again = true;   // 沒收：放開之後照一般的換法（settle；多半一樣、不用演）
+  else { await run(from, to, inSteps(from, to)); shown = to; draw(to); }
+  release();
+  if (atHome()) startLoop();
 }
 
 /** 換頁了（router.js；首頁 → 內頁的上移移完也叫一次）：首頁＝開始來回；內頁＝換成 object 的長度 */
