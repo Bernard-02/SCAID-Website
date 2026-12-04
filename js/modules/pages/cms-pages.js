@@ -7,7 +7,7 @@
  * 師資／合作企業列表＝item-list-cms.js，聯絡頁＝footer-cms.js，介面文字（選單、頁名、固定小標）＝ui-labels.js。
  * 後台的字一律過 escapeHtml；後台沒有 rich text 了（2026-11-24 捐款、規章的段落也改成同關於的小節＝純文字），不把後台的 HTML 塞進頁面。
  */
-import { assetUrl, cmsGet } from '../../config/api.js';
+import { assetUrl, thumbUrl, cmsGet } from '../../config/api.js';
 import { escapeHtml as esc } from '../ui/escape-html.js';
 import { applyUiLabels } from '../ui/ui-labels.js';
 import { applyLang, getLang } from '../ui/lang.js';
@@ -93,9 +93,9 @@ const sectionsOf = (p) => Array.isArray(p?.sections) ? p.sections.filter((/** @t
 
 /** 後台的圖：alt＝它屬於的那一則／那一段的標題（同 SCCD：後台不另外寫圖的名字；WCAG 1.1.1），中英各記一份、換語言 lang.js 換；沒有標題＝alt 空的
  *  @param {any} f @param {any[]} [t] [中文, 英文] */
-const imgAttrs = (f, [zh, en] = []) => {
+const imgAttrs = (f, [zh, en] = [], src = assetUrl(f)) => {
   const z = String(zh || en || ''), e = String(en || zh || '');
-  return `src="${esc(assetUrl(f))}" alt="${esc(getLang() === 'en' ? e : z)}"${z ? ` data-zh-alt="${esc(z)}" data-en-alt="${esc(e)}"` : ''}${f.width && f.height ? ` width="${f.width}" height="${f.height}"` : ''} loading="lazy"`;
+  return `src="${esc(src)}" alt="${esc(getLang() === 'en' ? e : z)}"${z ? ` data-zh-alt="${esc(z)}" data-en-alt="${esc(e)}"` : ''}${f.width && f.height ? ` width="${f.width}" height="${f.height}"` : ''} loading="lazy"`;
 };
 /** 相簿裡的一支影片（動態；user 2026-11-24：「影片要有，因爲要做影片渲染」，照 SCCD 活動的 videoLinks）：一格 16:9＝YouTube 的縮圖（hqdefault 是 4:3、
  *  上下帶黑邊 → page.css cover 裁掉）＋正中一顆 play；直連的影片檔（.mp4、.m3u8）沒有縮圖＝灰底＋play。點了在放大 dialog 播（chrome.js openGallery）
@@ -382,7 +382,7 @@ async function facultyDetail(params) {
   if (!f || typeof f !== 'object' || Array.isArray(f) || !art?.isConnected || !head) return;
   // 照片框（沒照片＝灰底）有這位老師才放：HTML 不先放，抓不到的時候不留一個空的佔位
   const photo = art.querySelector('.profile-photo') || (head.insertAdjacentHTML('beforebegin', '<div class="profile-photo"></div>'), art.querySelector('.profile-photo'));
-  if (photo) photo.innerHTML = f.photo ? `<img ${imgAttrs(f.photo)}>` : '';
+  if (photo) photo.innerHTML = f.photo ? `<img ${imgAttrs(f.photo, [], thumbUrl(f.photo))}>` : '';
   // 名字下面：校內職級 → 校外單位，一筆一行（同列表那一列，item-list-cms.js subLines；user 2026-11-25；副標 2026-11-26 拿掉＝同 SCCD）
   head.innerHTML = bi('h1', f.person?.name_zh, f.person?.name_en) + subLines(f).map(([z, e]) => bi('p', z, e)).join('');
   // 一個清單（標題＋那幾筆）一塊 .subsection＝同關於的小節：清單之間＝.subsections 的 gap xl（同關於的小節）；一筆都沒有的清單不出

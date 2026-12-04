@@ -27,6 +27,7 @@
  */
 import { prefersReducedMotion } from './reduce-motion.js';
 import { DUR, IPAD, IPAD_MS } from './motion.js';
+import { CMS_ASSETS_BASE } from '../../config/api.js';
 
 // 有板子的縮圖：清單列（整列連結、摺疊、師資／合作企業不能點的那種列）裡有圖的縮圖；沒圖的佔位不做
 // Hero 的圖也有（合作企業、課程；user 2026-12-02：「hero的圖片都加上中空板的效果吧」「跟老師的那個是一樣的」；cms-pages.js 包一層 div.page-hero-img＝畫布掛在裡面，同老師的照片）
@@ -109,6 +110,17 @@ function gl() {
   return (GL = { gl: g, canvas, u: (n) => (n in locs ? locs[n] : (locs[n] = g.getUniformLocation(prog, n))) });
 }
 
+const up = (/** @type {number} */ n) => Math.ceil(Math.min(TEX_TOP, n) / 200) * 200;
+/** 後台的圖＝跟 Directus 要縮好的（原圖長邊 2000，貼圖只要 TEX_MAX 左右；同 works.js sized）：縮圖＝長邊收進 TEX_MAX（或畫出來的大小），
+ *  cover（Hero）＝蓋得滿框；取到 200 的倍數＝同一張圖不會因為差幾 px 多出好幾個版本。照片本來就比較小＝原檔（withoutEnlargement）
+ *  @param {string} src @param {{ w: number, h: number, cover: boolean }} [need] */
+const sized = (src, need) => {
+  if (!src.startsWith(CMS_ASSETS_BASE + '/') || src.includes('?')) return src;
+  const s = up(Math.max(TEX_MAX, need?.w || 0, need?.h || 0));
+  const q = need?.cover ? `fit=outside&width=${up(need.w)}&height=${up(need.h)}` : `fit=inside&width=${s}&height=${s}`;
+  return `${src}?${q}&withoutEnlargement=true&quality=80`;
+};
+
 /** 圖的貼圖（同一個網址共用；載好才有 tex、載不到＝failed） @type {Map<string, { tex: WebGLTexture | null, failed: boolean }>} */
 const textures = new Map();
 /** @param {string} src @param {{ w: number, h: number, cover: boolean }} [need] 這張圖在畫面上的框（裝置 px）：畫得比 TEX_MAX 大的照它留解析度 */
@@ -118,9 +130,15 @@ function textureOf(src, need) {
   textures.set(src, t = { tex: null, failed: false });
   const G = GL, im = new Image(), entry = t;
   if (!G) return t;
+  const url = sized(src, need);
+  let fellBack = url === src;
   im.crossOrigin = 'anonymous';
-  im.onerror = () => { entry.failed = true; if (!raf && shown.size) raf = requestAnimationFrame(frame); };
-  im.onload = () => {
+  im.onerror = () => {
+    if (!fellBack) { fellBack = true; im.src = src; return; }   // 後台縮不了＝退回原圖
+    entry.failed = true; if (!raf && shown.size) raf = requestAnimationFrame(frame);
+  };
+  // 先在背景解碼完才畫（2026-12-05 量的：原本 onload 直接 drawImage＝在主執行緒上解碼整張，捲到新照片時卡 167～242ms）
+  im.onload = () => im.decode().catch(() => {}).then(() => {
     // 先縮到長邊 TEX_MAX 再上傳；畫出來比它大的（Hero：整個內文欄寬）＝照畫出來的大小（cover 的圖要蓋滿框＝照比較大的那個倍率）
     const long = Math.max(im.naturalWidth, im.naturalHeight), fit = need ? (need.cover ? Math.max : Math.min)(need.w / im.naturalWidth, need.h / im.naturalHeight) : 0;
     const k = Math.min(1, Math.min(TEX_TOP, Math.max(TEX_MAX, long * fit)) / long), c = document.createElement('canvas');
@@ -132,8 +150,8 @@ function textureOf(src, need) {
     for (const [k, v] of [[g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE], [g.TEXTURE_MIN_FILTER, g.LINEAR], [g.TEXTURE_MAG_FILTER, g.LINEAR]]) g.texParameteri(g.TEXTURE_2D, k, v);
     try { g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, c); entry.tex = tex; } catch (e) { entry.failed = true; console.warn('[thumb-board] 貼圖', e); }
     if (!raf && shown.size) raf = requestAnimationFrame(frame);   // 減少動態時迴圈停著＝貼圖到了再畫一次
-  };
-  im.src = src;
+  });
+  im.src = url;
   return t;
 }
 

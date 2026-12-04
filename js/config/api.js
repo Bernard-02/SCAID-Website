@@ -12,6 +12,13 @@ export function assetUrl(v) {
   return /^(https?:)?\/\//.test(id) || id.startsWith('/') || id.startsWith('.') ? id : `${CMS_ASSETS_BASE}/${id}`;
 }
 
+/** 師資／合作企業的縮圖、老師的照片＝跟 Directus 要長邊 600 的版本（畫面上一兩百 px × 螢幕倍率；原圖長邊 2000）。
+ *  thumb-board.js 的貼圖直接用同一個網址＝只下載、解碼一次（2026-12-05：捲動時卡在解碼原圖） @param {any} v */
+export function thumbUrl(v) {
+  const u = assetUrl(v);
+  return u.startsWith(CMS_ASSETS_BASE + '/') ? `${u}?fit=inside&width=600&height=600&withoutEnlargement=true&quality=80` : u;
+}
+
 // 抓 Directus JSON 回 .data。弱機的故障模式是「hang 而非拒絕」→ 統一逾時 abort 讓呼叫端走失敗鏈。
 // 逾時涵蓋到 body 讀完（headers 到了 body stream 照樣可能 hang）。
 // cmsDown：後台連不上（憑證／DNS／拒連＝fetch 丟 TypeError；逾時與 HTTP 錯誤不算）。live binding＝importer 讀到最新值。

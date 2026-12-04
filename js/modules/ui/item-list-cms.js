@@ -5,7 +5,7 @@
  * HTML 的清單是空的（user 2026-11-26：不放假資料）；抓不到＝退上次抓到的（config/api.js cmsGet），連那份都沒有或後台還沒任何一筆＝不畫
  * （空的段落 main.js 收掉）；某一類沒人＝那段整段收掉（段落導覽重做）。
  */
-import { assetUrl, cmsGet } from '../../config/api.js';
+import { thumbUrl, cmsGet } from '../../config/api.js';
 import { escapeHtml } from './escape-html.js';
 import { applyLang } from './lang.js';
 import { initSectionNav } from './section-nav.js';
@@ -45,7 +45,7 @@ const t = (tag, zh, en) => `<${tag} data-en="${escapeHtml(en || zh || '')}">${es
 
 /** @param {any} r @param {typeof SPEC[string]} s */
 const row = (r, s) => {
-  const src = assetUrl(s.thumb(r)), link = s.link(r), tag = link ? 'a' : 'div', n = s.name(r) || {};
+  const src = thumbUrl(s.thumb(r)), link = s.link(r), tag = link ? 'a' : 'div', n = s.name(r) || {};
   return `<li><${tag} class="item-row" ${link}>`
     + `<div class="item-thumb">${src ? `<img src="${escapeHtml(src)}" alt="" loading="lazy">` : ''}</div>`
     + `<div>${t('h3', n.name_zh, n.name_en)}${subLines(r).map(([z, e]) => t('p', z, e)).join('')}</div></${tag}></li>`;
