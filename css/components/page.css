@@ -176,6 +176,8 @@
 
   /* 師資詳細頁的照片：寬同列表縮圖，下面接名字＋副標（user 2026-11-21：上下排） */
   .profile-photo { position: relative; width: var(--item-thumb-w); aspect-ratio: 1; background: var(--light-gray); margin-bottom: var(--spacing-md); }
+  /* 照片一律撐滿框（同列表縮圖）：比框小的原圖（王思豪 148px）原本照原大小貼左上角 */
+  .profile-photo > img { display: block; width: 100%; height: 100%; object-fit: contain; }
   /* 學歷／經歷…一筆一筆：筆與筆之間 sm（上面年表那條；user 2026-11-23 原本不空、看不出是一筆一筆 → 標題到第一筆的距離 xs → 2026-11-24 sm）。
      一組（標題＋那幾筆）＝一塊 .subsection、包在 .subsections（上面關於的小節那幾條）：組與組之間＝gap xl（同關於的小節，user 2026-11-25）
      （user 2026-11-24：「所有的 list 的 gap 都調整跟 activities 的一樣」；原本組之間＝h3 的上距 md） */
