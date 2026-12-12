@@ -56,7 +56,7 @@ let at = -1;
 let prog = 0, hold = 0, last = 0, raf = 0, W = 0, placed = '', drawn = '';
 let R = FRONT.slice(), spin = 0, restX = 0, restY = 0;   // 畫面上的姿態；預設自己轉到的角度；拖了還沒轉完的量（橫拖、直拖，弧度）
 /** @type {{ q: number[], t: number } | null} */ let back = null;   // 放開之後轉回預設的途中：從哪個姿態（四元數）、走了幾成
-/** @type {{ x: number, y: number, px: number, py: number, moved: boolean, touch: boolean, was: boolean } | null} */ let drag = null;   // x／y＝按下去的位置、px／py＝上一次的位置；touch＝不是滑鼠、was＝按下去之前露不露名字
+/** @type {{ id: number, x: number, y: number, px: number, py: number, moved: boolean, touch: boolean, was: boolean } | null} */ let drag = null;   // id＝哪一個指標；x／y＝按下去的位置、px／py＝上一次的位置；touch＝不是滑鼠、was＝按下去之前露不露名字
 let reveal = false, inDialog = false, drewAt = 0, ink = '', inkDark = /** @type {boolean | null} */ (null);
 const FRAME_MS = 30;   // 多久才重畫一張（60Hz 的螢幕＝隔一幀畫一次＝每秒 30 張）：自己轉、換的途中都是；拖著照每一幀畫。
 // 換的途中 2026-12-02 前也是每一幀畫、而且一張要算兩個模型＝每 10 秒有 1.6 秒主執行緒特別忙（120Hz 的螢幕量到每秒 122 張）
@@ -331,22 +331,28 @@ export function initObject() {
   };
   c.addEventListener('pointerdown', e => {
     if (root.classList.contains('menu-open')) return;
-    drag = { x: e.clientX, y: e.clientY, px: e.clientX, py: e.clientY, moved: false, touch: e.pointerType !== 'mouse', was: reveal };
-    c.setPointerCapture(e.pointerId); c.classList.add('is-dragging');
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, px: e.clientX, py: e.clientY, moved: false, touch: e.pointerType !== 'mouse', was: reveal };
+    c.classList.add('is-dragging');
     if (e.pointerType === 'mouse') e.preventDefault();   // 不要拖出選取範圍
+    c.setPointerCapture(e.pointerId);   // 最後才抓：抓不到會丟例外，上面兩行照樣要做
   });
-  c.addEventListener('pointermove', e => {
-    if (!drag) return;
+  // 拖著、放開聽整個視窗、不只聽畫布（user 2026-12-12：Mac 上「按住拉到圖片以外的地方放開，會發現模型停留在原地不會回到原本的角度」、Windows 不會）：
+  // 原本只有畫布聽 pointermove／pointerup，靠上面抓住指標（setPointerCapture）讓圖外的事件也送到畫布——沒抓住、或放開那一下沒送到畫布，
+  // drag 就一直留著＝程式以為還按著：不轉回去、不自己轉、也不換下一個，要再按一次才解開。這裡的 Edge、WebKit 都重現不出來（圖外放開畫布照樣收到），
+  // Mac 上是哪一層漏的沒查到 → 不靠那一個事件：視窗（capture）聽得到任何元素上的；滑鼠在動卻已經沒按著（buttons 0）＝放開的那一下整個漏了，當成放開
+  addEventListener('pointermove', e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    if (!drag.touch && !e.buttons) { endDrag(); return; }
     if (!drag.moved && Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y) > 6) {
       drag.moved = true;
       if (drag.touch && !reveal) { reveal = true; report(); }   // 觸控拖著＝露出名字（user 2026-11-27：「手機上應該是drag的時候，要顯示它的名字」；滑鼠 hover 本來就露）
     }
     restX += (e.clientX - drag.px) / c.clientWidth * Math.PI; restY += (e.clientY - drag.py) / c.clientWidth * Math.PI;
     drag.px = e.clientX; drag.py = e.clientY;
-  });
+  }, true);
   // 觸控點一下＝露出／收起名字。手機的 dialog 裡不收：開著就一直是名字（user 2026-12-02：「手機上打開ASCII的時候，應該保持文字mode的logo，不需要點擊變成stroke mode」）
-  c.addEventListener('pointerup', () => { if (drag?.touch && !drag.moved && !inDialog) { reveal = !reveal; if (!reveal) hold = HOLD; report(); } endDrag(); });
-  c.addEventListener('pointercancel', endDrag);
+  addEventListener('pointerup', e => { if (!drag || e.pointerId !== drag.id) return; if (drag.touch && !drag.moved && !inDialog) { reveal = !reveal; if (!reveal) hold = HOLD; report(); } endDrag(); }, true);
+  addEventListener('pointercancel', e => { if (drag && e.pointerId === drag.id) endDrag(); }, true);
   wide.addEventListener('change', sync);   // 視窗跨過 768：右圖出／收
   new MutationObserver(() => { drawn = ''; report(); }).observe(root, { attributes: true, attributeFilter: ['lang', 'data-theme'] });   // 換語言＝名字換；換深淺色＝墨多的那一面反過來
 }

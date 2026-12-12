@@ -2338,6 +2338,14 @@ const menuGo = async (page, href) => { await openMenu(page); await page.waitForT
       await o.mouse.move(c0.left + c0.width / 2 + 160, c0.cy + 20, { steps: 5 }); await o.waitForTimeout(300); const dragged = await pic() !== p0;
       await o.mouse.up(); await o.waitForTimeout(1200); const p1 = await pic(); await o.waitForTimeout(400); const again = await pic() !== p1;
       assert(spins && held && dragged && again, `object：平常自己轉、按住不動＝停住、拖＝轉、放開＝接著自己轉（${JSON.stringify({ spins, held, dragged, again })}）`); }
+    // 沒抓住指標（setPointerCapture 沒作用）、拖到圖外才放開＝照樣算放開：拖著、放開聽的是視窗，不靠畫布收到那一個事件
+    // （user 2026-12-12：Mac 上「按住拉到圖片以外的地方放開，會發現模型停留在原地不會回到原本的角度」）
+    { await o.evaluate(() => { const P = /** @type {any} */ (Element.prototype); P.__cap = P.setPointerCapture; P.setPointerCapture = function () {}; });
+      await o.mouse.move(c0.left + c0.width / 2, c0.cy); await o.mouse.down(); await o.mouse.move(300, 500, { steps: 5 });
+      const during = await o.$eval('.object-canvas', c => c.classList.contains('is-dragging'));
+      await o.mouse.up();
+      assert(during && !(await o.$eval('.object-canvas', c => c.classList.contains('is-dragging'))), 'object：沒抓住指標、拖到圖外放開＝照樣放開（不卡在拖著）');
+      await o.evaluate(() => { const P = /** @type {any} */ (Element.prototype); P.setPointerCapture = P.__cap; }); }
     await o.mouse.move(300, 500);
     assert(await lg(o, 'obj', 'stroke'), 'object：游標移開，logo 變回 stroke');
     // 換頁不重來；首頁不顯示、logo 回系名
