@@ -387,10 +387,12 @@ async function facultyDetail(params) {
   head.innerHTML = bi('h1', f.person?.name_zh, f.person?.name_en) + subLines(f).map(([z, e]) => bi('p', z, e)).join('');
   // 一個清單（標題＋那幾筆）一塊 .subsection＝同關於的小節：清單之間＝.subsections 的 gap xl（同關於的小節）；一筆都沒有的清單不出
   const contact = String(f.contact || '').split('\n').map(x => x.trim()).filter(Boolean);
-  replaceSections(art, `<section class="page-section"><div class="subsections">${contact.length ? `<div class="subsection">${lbl('h3', 'faculty.contact', '聯絡', 'Contact')}<ul>${contact.map(contactLine).join('')}</ul></div>` : ''}${(Array.isArray(f.sections) ? f.sections : []).slice().sort(bySort).map((/** @type {any} */ s) => {
+  const lists = `${contact.length ?`<div class="subsection">${lbl('h3', 'faculty.contact', '聯絡', 'Contact')}<ul>${contact.map(contactLine).join('')}</ul></div>` : ''}${(Array.isArray(f.sections) ? f.sections : []).slice().sort(bySort).map((/** @type {any} */ s) => {
     const items = entryList(s?.entries);
     return items && `<div class="subsection">${bi('h3', s.title_zh, s.title_en)}${items}</div>`;
-  }).join('')}</div></section>`);
+  }).join('')}`;
+  // 清單的標題是 h3、上面只有 h1（名字）＝跳級（無障礙標章自評 Q5）→ 有清單就補一個只給報讀的 h2；聯絡頁、首頁 news 同一招（HTML 裡）
+  replaceSections(art, `<section class="page-section">${lists && bi('h2', '簡歷', 'Profile', ' class="sr-only"')}<div class="subsections">${lists}</div></section>`);
   await refresh();
   const name = art.querySelector('h1')?.textContent;
   if (name) document.title = `${name} - SCAID`;
