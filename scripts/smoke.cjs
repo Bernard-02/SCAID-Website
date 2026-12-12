@@ -176,17 +176,14 @@ const menuGo = async (page, href) => { await openMenu(page); await page.waitForT
   await new Promise(r => realServer.listen(0, '127.0.0.1', r));
   const base = `http://127.0.0.1:${server.address().port}`, realBase = `http://127.0.0.1:${realServer.address().port}`;
   const browser = await webkit.launch(process.argv[3] ? { executablePath: process.argv[3] } : {});
-  // 深色模式一進來照當地時間決定（user 2026-11-27）＝測試在幾點跑結果就不同 → 每一頁先種「白天、不自動換」（已經有值＝不蓋：切過的、reload 照舊）；
-  // 照時間那段自己用 rawNewPage＋假時鐘量（搜「深色模式照時間」）
-  const rawNewPage = browser.newPage.bind(browser);
-  browser.newPage = async (o) => { const p = await rawNewPage(o); await p.addInitScript(() => { try { sessionStorage.getItem('scaid:theme') || sessionStorage.setItem('scaid:theme', 'light'); } catch {} }); return p; };
+  // 深色模式一進來跟瀏覽器（user 2026-12-12）：Playwright 預設 colorScheme light＝一律白天；跟瀏覽器那段自己量（搜「深色模式跟瀏覽器」）
 
   // ── 手機 390 ──
   const m = await browser.newPage({ viewport: { width: 390, height: 844 } });
   await watch(m);
   await m.goto(base + '/index.html');
   await m.waitForSelector('#site-header .site-bar');
-  assert((await m.textContent('main h1')) === '實踐大學AI設計職人學位學程', 'index h1（sr-only）zh');
+  assert((await m.textContent('main h1')) === '實踐大學 AI 設計職人學士學位學程', 'index h1（sr-only）zh');
   assert(/JetBrains Mono.+Glow Sans TC Compressed/.test(await css(m, 'body', 'fontFamily')), 'font 堆疊：JetBrains Mono → Glow Sans TC Compressed');
   // 中文字體是自架切片：兩個字重都抓得到；TC 版缺、從 J 版補的字（教清真…，build-fonts.py 的 -j 那片）也在
   assert(await m.evaluate(() => Promise.all([400, 700].map(w => document.fonts.load(`${w} 16px "Glow Sans TC Compressed"`, '實踐大學教清真值告')))
@@ -253,12 +250,14 @@ const menuGo = async (page, href) => { await openMenu(page); await page.waitForT
   // 進出場＝fade（user 2026-11-21）：選單收著是透明的、menu 鈕的圓點與名字現／隱都有 opacity 過場
   assert(await css(m, '.site-menu', 'opacity') === '0' && /opacity/.test(await css(m, '.site-menu', 'transitionProperty')) && await m.$eval('.menu-btn .bar-rect', e => getComputedStyle(e, '::before').animationName) === 'ph-marquee'
     && /opacity/.test(await css(m, '.menu-btn .bar-label', 'transitionProperty')), '選單、menu 鈕的名字：進出場有 fade；menu 骨牌裡跑著佔位那排直條（user 2026-12-02）');
+  // menu 鈕抓著（hover、選單開著）＝那一條從畫面最左緣拉到格子的右緣（user 2026-12-12：「只有menu btn才需要一整條」）
+  var menuGrab = (e) => { const g = e.querySelector('.bar-grab'), r = e.getBoundingClientRect(), b = g?.getBoundingClientRect(); return !!b && Math.abs(b.left) < 0.5 && Math.abs(b.right - r.right) < 0.5; };
   assert(await m.$$eval('.site-bar .bar-btn', bs => bs.every(b => !b.hasAttribute('aria-label'))), '名字＝報讀名稱（不另掛 aria-label）');
   // menu 鈕 hover 不出名字（user 2026-11-21：hover、點開選單都不要文字說明），只出中間的圓點；名字還在＝報讀名稱
   await m.hover('.menu-btn');
   await m.waitForTimeout(450);
-  assert(await css(m, '.menu-btn .bar-label', 'width') === '0px' && await css(m, '.menu-btn .bar-label', 'opacity') === '0' && await m.$eval('.menu-btn .bar-rect', e => { const g = e.querySelector('.bar-grab'); return !!g && Math.abs(g.getBoundingClientRect().width - e.getBoundingClientRect().width) < 0.5; })
-    && (await m.textContent('.menu-btn .bar-label')) === '選單', 'hover menu 鈕：中間那根直條拉寬到整格、不出名字（名字留著當報讀名稱；user 2026-12-02）');
+  assert(await css(m, '.menu-btn .bar-label', 'width') === '0px' && await css(m, '.menu-btn .bar-label', 'opacity') === '0' && await m.$eval('.menu-btn .bar-rect', menuGrab)
+    && (await m.textContent('.menu-btn .bar-label')) === '選單', 'hover menu 鈕：中間那根直條拉寬到畫面最左緣、不出名字（名字留著當報讀名稱；user 2026-12-02、12-12）');
   // 首頁的動態（user 2026-11-23：拿掉＋、只剩跑馬燈、一次只顯示一則；換的節奏在桌面那段測）：同時只看得到一則、沒有＋、兩端不淡、佔滿中欄
   {
     await m.waitForFunction(() => !!document.querySelector('.bar-news-copy > .is-current'));
@@ -322,7 +321,7 @@ const menuGo = async (page, href) => { await openMenu(page); await page.waitForT
   // 深色模式（user 2026-11-21）：選單 EN 上面一顆 icon 鈕（2026-11-25 搬到底列右下角過、同一天搬回來）；切了黑底白字、記住（reload 還是深色、CSS 前就套上）、再按切回
   {
     const theme = () => m.evaluate(() => ({ t: document.documentElement.dataset.theme || '', bg: getComputedStyle(document.body).backgroundColor, fg: getComputedStyle(document.body).color, p: document.querySelector('.theme-btn')?.getAttribute('aria-pressed') }));
-    assert(await m.$('.theme-btn .icon-day') !== null && await m.$('.theme-btn .icon-night') !== null && (await theme()).bg === 'rgb(164, 200, 225)', '深色模式鈕是 icon（day、night 兩張）、淺色＝粉底（測試固定成白天；user 2026-12-04）');
+    assert(await m.$('.theme-btn .icon-day') !== null && await m.$('.theme-btn .icon-night') !== null && (await theme()).bg === 'rgb(255, 255, 255)', '深色模式鈕是 icon（day、night 兩張）、淺色＝白底（測試固定成白天；user 2026-12-12）');
     const fadeT = await swap(m, '.theme-btn');
     assert(fadeT.length >= 2 && fadeT.every(d => d === 400), `切深色模式：整個畫面交叉淡化 0.4s（${JSON.stringify(fadeT)}）`);
     let t = await theme();
@@ -333,7 +332,7 @@ const menuGo = async (page, href) => { await openMenu(page); await page.waitForT
     await openMenu(m);
     await swap(m, '.theme-btn');
     t = await theme();
-    assert(t.t === '' && t.bg === 'rgb(164, 200, 225)' && t.p === 'false', '再按：切回淺色');
+    assert(t.t === '' && t.bg === 'rgb(255, 255, 255)' && t.p === 'false', '再按：切回淺色');
     // hover＝淡成另一個模式的那張（user 2026-11-27 給了 day、night 兩張：「hover它們時的轉換用fade處理即可」；11-25 起是轉半圈、直接換）、
     // 不加遮罩、icon 下方出一顆圓點同其他 icon（user 2026-11-25：「hover它們時不需要加上那個遮罩」「hover mode btn，要在底部加上圓點」）
     await m.hover('.theme-btn'); await m.waitForTimeout(120);
@@ -345,36 +344,27 @@ const menuGo = async (page, href) => { await openMenu(page); await page.waitForT
     assert(half > 0 && half < 1 && flip === '0,1,true,0,1,true', `深色模式鈕 hover：day 淡成 night（兩張疊在同一格）、沒有蓋黑的遮罩、icon 下方一顆圓點（途中 ${half}；[day, night, 疊在一起, 遮罩數, 圓點透明度, 圓點在 icon 正下方] ${flip}）`);
     await m.mouse.move(380, 400);
   }
-  // 深色模式照時間（user 2026-11-27）：一進來照當地時間＝6:00～17:59 白天、其他夜晚，記在 sessionStorage；開著跨過 6:00／18:00＝自動淡過去、只做一次；
-  // 自己切過＝不再自動換、reload 照切的。假時鐘（clock.install，時間照常往前走）＋fastForward 跳過分界
+  // 深色模式跟瀏覽器（user 2026-12-12：「我想要網站的mode是跟隨browser的mode，不根據實際的白天或黑夜」；11-27 起原本照當地時間）：
+  // 一進來＝瀏覽器的深淺色、不記；開著時瀏覽器換了＝跟著換；自己切過＝記 sessionStorage、之後不再跟、reload 照切的
   {
-    const at = async (/** @type {number} */ h) => { const p = await rawNewPage({ viewport: { width: 1280, height: 800 } }); await p.clock.install({ time: new Date(2026, 10, 27, h, 59, 30) });
-      await watch(p); await p.goto(base + '/pages/about.html'); await p.waitForSelector('#site-header .site-bar'); return p; };
-    const st = (/** @type {any} */ p) => p.evaluate(() => [document.documentElement.dataset.theme || 'light', sessionStorage.getItem('scaid:theme'), sessionStorage.getItem('scaid:theme-auto') || '-'].join());
-    const eve = await at(17);   // 17:59:30
-    const e0 = await st(eve);
-    await eve.clock.fastForward('01:00'); await eve.waitForTimeout(900);   // 跨過 18:00＋淡完
-    const e1 = await st(eve);
-    await eve.clock.fastForward('12:00'); await eve.waitForTimeout(300);   // 再跨過 6:00＝不再換
-    const e2 = await st(eve);
-    await eve.close();
-    assert(e0 === 'light,light,1' && e1 === 'dark,dark,-' && e2 === 'dark,dark,-', `深色模式照時間：17:59 開＝白天，跨過 18:00 自動淡成夜晚、只換一次（${e0} → ${e1} → ${e2}）`);
-    const night = await at(19);   // 19:59:30
-    const n0 = await st(night);
-    await night.evaluate(() => /** @type {HTMLElement} */ (document.querySelector('.theme-btn')).click()); await night.waitForTimeout(900);
-    await night.clock.fastForward('10:01'); await night.waitForTimeout(300);   // 跨過 6:00
-    const n1 = await st(night);
-    await night.reload(); await night.waitForSelector('#site-header .site-bar');
-    const n2 = await st(night);
-    await night.close();
-    assert(n0 === 'dark,dark,1' && n1 === 'light,light,-' && n2 === 'light,light,-', `深色模式照時間：19:59 開＝夜晚；自己切成白天＝跨過 6:00 也不自動換、reload 照切的（${n0} → ${n1} → ${n2}）`);
+    const p = await browser.newPage({ viewport: { width: 1280, height: 800 }, colorScheme: 'dark' });
+    await watch(p); await p.goto(base + '/pages/about.html'); await p.waitForSelector('#site-header .site-bar');
+    const st = () => p.evaluate(() => [document.documentElement.dataset.theme || 'light', sessionStorage.getItem('scaid:theme') || '-'].join());
+    const s0 = await st();
+    await p.emulateMedia({ colorScheme: 'light' }); await p.waitForTimeout(900);
+    const s1 = await st();
+    await p.evaluate(() => /** @type {HTMLElement} */ (document.querySelector('.theme-btn')).click()); await p.waitForTimeout(900);
+    await p.emulateMedia({ colorScheme: 'light' }); await p.reload(); await p.waitForSelector('#site-header .site-bar');
+    const s2 = await st();
+    await p.close();
+    assert(s0 === 'dark,-' && s1 === 'light,-' && s2 === 'dark,dark', `深色模式跟瀏覽器：瀏覽器深色＝夜晚、換成淺色＝跟著換；自己切成夜晚＝記住、reload 照切的（${s0} → ${s1} → ${s2}）`);
   }
   assert(Math.abs(await tx(m, '#page-content')) < 1, '手機選單開：內容不右推');
   // 選單開著（首頁）：logo 原地換鎖定版、不右推；menu 鈕白圓點常駐、不出名字（user 2026-11-21）、intro 還在
   lr = await rect(m, '.site-logo');
   assert(Math.abs(lr.left + lr.width / 2 - 195) < 2 && Math.abs(lr.cy - 422) < 3, `選單開：logo 原地不動（cx ${lr.left + lr.width / 2} cy ${lr.cy}）`);
   await m.mouse.move(195, 300);   // 移開，確認圓點不是靠 hover 才出
-  assert(await m.$eval('.menu-btn .bar-rect', e => { const g = e.querySelector('.bar-grab'); return !!g && Math.abs(g.getBoundingClientRect().width - e.getBoundingClientRect().width) < 0.5; }) && await css(m, '.menu-btn .bar-label', 'width') === '0px' && await css(m, '.menu-btn .bar-label', 'opacity') === '0' && await css(m, '.site-menu', 'opacity') === '1', '選單開：選單淡入完、menu 骨牌拉寬的那根常駐、不出名字');
+  assert(await m.$eval('.menu-btn .bar-rect', menuGrab) && await css(m, '.menu-btn .bar-label', 'width') === '0px' && await css(m, '.menu-btn .bar-label', 'opacity') === '0' && await css(m, '.site-menu', 'opacity') === '1', '選單開：選單淡入完、menu 骨牌那根拉到畫面最左緣常駐、不出名字');
   assert(await css(m, '.play-btn', 'visibility') === 'visible', '選單開：intro 還在');
   const plr = await rect(m, '.play-btn');
   assert(Math.abs(plr.left - play0) < 0.5, `手機選單開：play 留在原位（left ${plr.left}）`);
@@ -422,7 +412,7 @@ const menuGo = async (page, href) => { await openMenu(page); await page.waitForT
   assert(await m.evaluate(() => document.documentElement.lang) === 'en', 'html lang en');
   await swap(m, '.lang-btn');
   assert((await m.textContent('.menu-main a[href="about.html"]')) === '關於' && await m.evaluate(() => document.documentElement.lang) === 'zh-Hant', '切回 zh');
-  assert((await m.textContent('main h1')) === '實踐大學AI設計職人學位學程' && (await m.textContent('.bar-news-copy > span')) === await m.getAttribute('.bar-news-copy > span', 'data-zh'), '切回 zh：內容標題、動態');
+  assert((await m.textContent('main h1')) === '實踐大學 AI 設計職人學士學位學程' && (await m.textContent('.bar-news-copy > span')) === await m.getAttribute('.bar-news-copy > span', 'data-zh'), '切回 zh：內容標題、動態');
   assert((await m.textContent('.play-btn .bar-label')) === '簡介', '切回 zh：底列名字');
   // 關選單：play 一樣不動（逐幀；手機選單全螢幕，user 2026-11-22）
   const playBack = await m.evaluate(() => new Promise(res => {
@@ -492,6 +482,9 @@ const menuGo = async (page, href) => { await openMenu(page); await page.waitForT
     assert((await st()).covers.length === 0, '選單選項：游標離開＝直條切出去、切完拿掉');
     await m.hover('.site-menu .nav-link:not(.active) >> nth=0');
     await m.waitForTimeout(60);
+    // hover 的帶從字的左緣起（user 2026-12-12：「只有menu btn才需要一整條，hover選項依舊是原本的邏輯」；從畫面最左緣起的只有 menu 鈕）
+    const edge = await m.$eval('.site-menu .nav-link:not(.active)', a => { const c = a.querySelector('.item-cover'); return c ? c.getBoundingClientRect().left - a.getBoundingClientRect().left : NaN; });
+    assert(Math.abs(edge) < 1, `選單選項 hover：帶從字的左緣起、不從畫面最左緣（離連結左緣 ${edge}）`);
     await m.mouse.move(380, 400);
     const left = (await st()).covers.length;
     await m.waitForFunction(() => { const c = document.querySelector('.site-menu .nav-link:not(.active) .item-cover'); return !c || c.dataset.phase === 'out'; }, null, { timeout: 3000 }).catch(() => {});
@@ -614,12 +607,12 @@ const menuGo = async (page, href) => { await openMenu(page); await page.waitForT
     // 沒有 ‹ X ›（整組控制列不出）；關閉＝打開它的那顆骨牌、留在右下角原位、開著＝抓直條拉寬到整格、關＝倒著縮回去＝同 menu 鈕
     // （user 2026-11-24：「下面沒有 X，是打開的那個 btn，保持在右下角，跟 menu 一樣的邏輯」；2026-12-02：「ASCII在打開的時候，btn應該跟menu的做法一樣，反向動畫也是」）：
     // 看到的是底列那顆（.figure-btn 的 .bar-grab 整格）；dialog 裡的 .figure-obj-close 疊在同一個位置、只接點擊、自己不畫
-    await m.waitForFunction(() => { const r = document.querySelector('.site-bar .figure-btn .bar-rect'), g = r?.querySelector('.bar-grab'); return !!r && !!g && Math.abs(g.getBoundingClientRect().width - r.getBoundingClientRect().width) < 0.5; }, null, { timeout: 3000 }).catch(() => {});
+    await m.waitForFunction(() => { const r = document.querySelector('.site-bar .figure-btn .bar-rect'), g = r?.querySelector('.bar-grab'); return !!r && !!g && Math.abs(g.getBoundingClientRect().left - r.getBoundingClientRect().left) < 0.5 && Math.abs(g.getBoundingClientRect().right - document.documentElement.clientWidth) < 0.5; }, null, { timeout: 3000 }).catch(() => {});
     assert(await m.$$eval('.figure-ctrl', cs => cs.every(c => getComputedStyle(c).display === 'none'))
       && Math.abs(ob.left - th.left) < 0.5 && Math.abs(ob.top - th.top) < 0.5 && Math.abs(ob.width - th.width) < 0.5 && Math.abs(ob.height - th.height) < 0.5
       && await m.$eval('.figure-obj-close .bar-rect', r => getComputedStyle(r).backgroundColor === 'rgba(0, 0, 0, 0)' && getComputedStyle(r, '::before').content === 'none')
-      && await m.$eval('.site-bar .figure-btn .bar-rect', r => { const g = r.querySelector('.bar-grab'); return !!g && Math.abs(g.getBoundingClientRect().width - r.getBoundingClientRect().width) < 0.5; }),
-      `手機 object：沒有 ‹ X ›；關閉鈕疊在底列那顆的位置、自己不畫；底列那顆＝抓著的整格（＝開著）（${JSON.stringify(ob)} vs ${JSON.stringify(th)}）`);
+      && await m.$eval('.site-bar .figure-btn .bar-rect', r => { const g = r.querySelector('.bar-grab')?.getBoundingClientRect(); return !!g && Math.abs(g.left - r.getBoundingClientRect().left) < 0.5 && Math.abs(g.right - document.documentElement.clientWidth) < 0.5; }),
+      `手機 object：沒有 ‹ X ›；關閉鈕疊在底列那顆的位置、自己不畫；底列那顆＝抓著、從格子左緣拉到畫面最右緣（＝開著；user 2026-12-12）（${JSON.stringify(ob)} vs ${JSON.stringify(th)}）`);
   }
   await m.mouse.click(195, 400);   // 點在 object 上：不關（那是露出名字／拖著轉，object.js）
   assert(await m.$eval('#figure-dialog', d => d.open && !d.classList.contains('is-closing')), '點 object 本身：dialog 不關');
@@ -1300,7 +1293,7 @@ const menuGo = async (page, href) => { await openMenu(page); await page.waitForT
     const st = await d.evaluate(() => [document.querySelectorAll('[data-t] .item-cover').length, getComputedStyle(/** @type {Element} */ (document.querySelector('[data-t] summary')), '::after').backgroundColor].join());
     await d.mouse.move(20, 400); await d.waitForTimeout(600);
     await d.evaluate(() => document.querySelector('[data-t]')?.removeAttribute('data-t'));
-    assert(band > 100 && st === '0,rgb(0, 0, 0)', `首頁展開：hover 一則＝帶蓋上、收掉、不留東西，空心點變實心（帶 ${band}、${st}）`);
+    assert(band > 100 && st === '0,rgb(18, 10, 143)', `首頁展開：hover 一則＝帶蓋上、收掉、不留東西，空心點變實心（帶 ${band}、${st}）`);
   }
   // 首頁展開＝清單在前、底列的 play 是背景（user 2026-11-24）：模糊＋疊白、不吃指標；menu 鈕照常清楚、點得到（user 2026-11-27：「news打開的時候，menu不會blur，還是可以點擊」）
   assert(await d.$eval('.site-bar .play-btn', b => { const s = getComputedStyle(b); return s.filter === 'blur(4px)' && s.opacity === '0.4' && s.pointerEvents === 'none'; })
@@ -2526,7 +2519,7 @@ const menuGo = async (page, href) => { await openMenu(page); await page.waitForT
     const gl2 = await b.evaluate(() => !!document.createElement('canvas').getContext('webgl2'));
     if (gl2) {
       const layer = await b.evaluate(() => { const c = document.body.firstElementChild, s = getComputedStyle(c); return [c.tagName, c.className, s.position, s.zIndex, s.pointerEvents, s.opacity, c.getAttribute('aria-hidden')].join(); });
-      assert(layer === 'CANVAS,bg,fixed,-1,none,1,true' && await css(b, 'body', 'isolation') === 'isolate' && await css(b, 'body', 'backgroundColor') === 'rgb(164, 200, 225)', `背景：一張畫布在內容後面、不吃指標、白天＝藍的光蓋在粉底上、濃度 100%（user 2026-12-04）（${layer}）`);
+      assert(layer === 'CANVAS,bg,fixed,-1,none,1,true' && await css(b, 'body', 'isolation') === 'isolate' && await css(b, 'body', 'backgroundColor') === 'rgb(255, 255, 255)', `背景：一張畫布在內容後面、不吃指標、白天＝淡藍的光蓋在白底上、濃度 100%（user 2026-12-12）（${layer}）`);
       // 夜晚的底是藍的、光是粉色（user 2026-12-02）：畫布沒有光的地方是透明的、直接蓋在 body 的藍上＝不混色、濃度 100%。
       // 筆跡是不是色票的顏色、沒有光的地方是不是就是底色在 Edge 量（scratchpad 的 site-night.cjs）
       await b.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });

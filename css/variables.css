@@ -13,15 +13,14 @@
   --color-black: #000000;
   --color-white: #FFFFFF;
   /* 主色（user 2026-12-02：「白天的字跟logo svg，都改成這個顔色。然後夜晚則是文字跟logo svg是白色，但背景是這個顔色」）：
-     夜晚＝藍底白字（原本黑白；白天 12-02～12-04 是白底藍字，現在是粉底黑字、見下一行）。換顏色＝這一行＋夜晚的 --theme-bg-rgb（18, 10, 143）＋夜晚的 --light-gray＋bg.js PALS 的 blue（白天的光）。
+     白天＝白底藍字（2026-12-12，user：「我想要白天是白色底，然後深藍字，brush是淺藍色」；12-04～12-12 是淡藍底黑字）、夜晚＝藍底白字。
+     換顏色＝這一行＋白天的 --theme-fg-rgb、夜晚的 --theme-bg-rgb（18, 10, 143）＋夜晚的 --light-gray。
      2026-12-04 從 #2e5090 換成 #120a8f（user：「我想要品牌的藍色改成：120a8f」） */
   --color-blue: #120a8f;
-  /* 白天的底（user 2026-12-04：「我想要白天的背景改成粉色，字是黑色，然後brush是藍色」）＝夜晚筆刷那個顏色（bg.js LIGHT）：白天＝淡藍底黑字、藍的光。
-     同一天從粉 #f4b3c6 換成淡藍（user：「我想要把粉色改成A4C8E1」；原本叫 --color-pink）。換顏色＝這一行＋白天的 --theme-bg-rgb＋白天的 --light-gray＋bg.js PALS 的 sky */
-  --color-sky: #a4c8e1;
+  /* 筆刷的淡藍 #a4c8e1（白天、夜晚都是）在 bg.js PALS 的 sky（LIGHT） */
 
-  /* 淺灰底：灰底元件一律用這個（Tailwind bg-light-gray）；白天＝淡藍底壓暗 5%（同原本白底上的 #f2f2f2） */
-  --light-gray: #9cbed6;
+  /* 淺灰底：灰底元件一律用這個（Tailwind bg-light-gray）；白天＝白底壓暗 5% */
+  --light-gray: #f2f2f2;
 
   /* ===== Typography ===== */
   /* 英文 JetBrains Mono（自架 fonts/jetbrains-mono/，@font-face 在 typography.css）、中文 Glow Sans TC Compressed（未來熒黑，自架切片 fonts/glow-sans-tc-compressed/font.css）；
@@ -83,7 +82,7 @@
   --menu-w: 10rem;              /* 選單固定寬（user 2026-11-03）：開著時內容／play 鈕讓到它右邊。手機選單全螢幕（chrome.css，user 2026-11-22）＝這個手機值實際上沒用到 */
   --col-w: 100%;                /* logo 的寬（手機另算 --logo-w）、底列跑馬燈的基準；手機吃滿 */
   --news-w: var(--col-w);       /* 底列中欄最大寬（手機吃滿、被兩側的鈕擠）；桌面見 768 那段 */
-  --logo-w: calc(100vw - 2 * var(--container-padding) - 2 * var(--rail-w));   /* 全站 logo 寬（chrome.css .site-logo）：手機＝內頁內文欄的寬＝第 1 欄正中 → 第 4 欄正中（user 2026-11-24） */
+  --logo-w: calc(100vw - 2 * var(--container-padding) - 2 * var(--rail-w));   /* 全站 logo 寬（chrome.css .site-logo）：手機＝內頁內文欄的寬＝第 1 欄正中 → 第 4 欄正中（user 2026-11-24）；比手機寬的直式有上限（下面 ≥431） */
   /* 內頁內文欄的寬（絕對值）：手機＝扣內距、扣兩邊 rail；桌面＝12 欄裡的 6 欄（下面 768 那段；PC col 2–7、iPad col 4–9 都是）。
      清單縮圖／詳細頁照片＝它的 1.5 欄（user 2026-11-18）：內文欄手機當 4 欄、桌面 6 欄，1.5 欄＝1.5 個欄寬＋半個 gutter。
      寫成絕對值、放在這裡：首頁動態（PC 同清單列，user 2026-11-24：圖跟 list 一樣大）也用；% 寫在圖上會變成框的 %，容器查詢（cqw）碰到 View Transition Windows 的 WebKit 會當 */
@@ -111,10 +110,10 @@
   --transition-fade: opacity var(--dur-fade) var(--ease-standard), filter var(--dur-fade) var(--ease-standard);
 
   /* ===== Theme tokens：元件一律用 var(--theme-fg)／var(--theme-bg)，深色模式只換這組 ===== */
-  --theme-fg: var(--color-black);
-  --theme-bg: var(--color-sky);
-  --theme-fg-rgb: 0, 0, 0;
-  --theme-bg-rgb: 164, 200, 225;
+  --theme-fg: var(--color-blue);
+  --theme-bg: var(--color-white);
+  --theme-fg-rgb: 18, 10, 143;
+  --theme-bg-rgb: 255, 255, 255;
 }
 
 /* ===== 深色模式（user 2026-11-21；選單 EN 上面那顆 .theme-btn 切，chrome.js）：藍底白字（2026-12-02 前黑底）、灰底佔位換成淺一點的藍。
@@ -138,6 +137,12 @@
 /* ===== 大尺寸手機 ≥414（iPhone Plus／Max）：左右內距 20（Apple 的 layout margin；user 2026-11-22）。要寫在 ≥768 前面＝桌面蓋得掉 ===== */
 @media (min-width: 414px) {
   :root { --container-padding: 1.25rem; }
+}
+/* 比手機寬的直式（Surface Duo 單屏 540、摺疊機轉直 626…；≥768 與橫向手機下面另算、蓋得掉）：logo 最寬 16.875rem＝骨牌 29.4px＝同一台橫拿（下面 70vh 那段：890×626）
+   （user 2026-12-12：「duo的竪屏下，我發現icon太大了」「直式也要一起改」——原本 logo＝內文欄寬、跟著畫面一直長：540 寬 42px、626 寬 49px、720 寬 57px）。
+   骨牌＝底列的鈕、icon、圓點、起始線都從它算。430 以下的手機不受影響（390＝30.5、430＝33px）；這幾種寬的直式 logo 比內文欄窄 */
+@media (min-width: 431px) {
+  :root { --logo-w: min(calc(100vw - 2 * var(--container-padding) - 2 * var(--rail-w)), 16.875rem); }
 }
 
 /* --rail-w 取整數 px（user 2026-12-04 回報：iPhone 上首頁 news 摺疊開合的途中，標題、副標（16 Pro 連內容）往右跳一下、動完回來）：
@@ -182,6 +187,12 @@
     --logo-vb-w: 1042.02;       /* images/Logo Text.svg（手機那張在上面） */
     --logo-vb-h: 115.88;
   }
+}
+/* 寬的觸控螢幕（iPad、摺疊機展開；desk 裡沒有滑鼠的）：logo 寬最多畫面高的 70%＝矮的畫面骨牌（底列的鈕、icon、圓點都從它算）跟著小
+   （user 2026-12-12：「duo的竪屏下，我發現icon太大了」「不是890x626嗎」——原本 34px＝同 PC，626 高的畫面上顯得大；現在 29px≈直式手機）。
+   高 ≥ 731 的不變（iPad 直橫、mini 橫拿都還是 32rem／60vw 卡住）；PC 不管（有滑鼠） */
+@media (min-width: 768px) and (min-height: 501px) and (hover: none) {
+  :root { --logo-w: min(var(--col-w), 70vh); }
 }
 /* 橫向手機的 logo：骨牌＝同一支手機直拿時的大小（user 2026-12-02：「我在手機上看logo很大」「這個下面的btn在手機上太大了，應該要比照直式手機的才對」——
    底列的鈕、圓點、起始線都從 --logo-w 算）。括號裡＝直式的 logo 寬（:root 那條 --logo-w 把 rail 展開、100vw 換成短邊 100vmin），

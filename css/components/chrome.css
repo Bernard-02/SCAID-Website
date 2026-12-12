@@ -148,6 +148,10 @@
   html.is-scrolled .top-blur > i { opacity: 1; visibility: visible; transition: opacity var(--dur-fade) var(--ease-standard), visibility 0s; }
   /* 選單開著／放大 dialog 開著整片內容已經疊白（#page-content 那幾條）→ 這塊不重複疊（user 2026-11-21） */
   html:is(.menu-open, :has(#figure-dialog[open]:not(.is-closing))) .top-blur::after { opacity: 0; }
+  /* 首頁沒展開 news＝logo 底下沒有內容會捲過來＝不出（user 2026-12-12：「手機的index logo，在它後面用brush的時候，會發現logo背後加上一層blur，過一下又不見…跟pc的同步」）：
+     手機手指在背景上畫筆刷＝頁面被拖動一點（網址列收放）＝scrollY > 0 一下下 → is-scrolled 閃一下。PC 首頁捲不動、本來就不出。展開 news（含收回去那段）照舊 */
+  html:not(.news-open, .news-closing) body[data-page="index"] .top-blur > i,
+  html:not(.news-open, .news-closing) body[data-page="index"] .top-blur::after { opacity: 0; }   /* 只動 opacity＝news 收回去那下照常淡掉（上面兩條的 transition） */
 
   /* SVG 用 mask 畫（同 .icon）：顏色吃 currentColor＝跟 theme 走；aspect-ratio＝viewBox。兩版疊在框的左上（左骨牌同位置）；
      現在出哪一版、帶蓋到哪由 logo.js 每一幀給（硬切、不淡）。
@@ -212,7 +216,7 @@
     text-transform: uppercase;
     opacity: 0;
   }
-  .logo-word .is-zh { font-size: 29.2px; }   /* Regular（user 2026-12-02：「這邊的logo，中文不需要是粗的」；原本 Medium） */
+  .logo-word .is-zh { font-size: calc(29.2em * 1.07 / 33.28); }   /* ＝29.2px（上一條的 em）；寫成 px 會被 Freego CS2140401C（AA）擋：字級要用相對單位 */   /* Regular（user 2026-12-02：「這邊的logo，中文不需要是粗的」；原本 Medium） */
   .logo-word.is-two { top: 0; transform: scale(var(--s)); }
   .logo-word.is-two > span { display: block; }
   .logo-word.is-two > :first-child { margin-top: -3.83px; }
@@ -222,6 +226,13 @@
      直條畫在 page.css 佔位那條、.bar-rect::before）；hover／鍵盤聚焦／選單開著＝抓最靠近正中的那根、拉寬到整格（.bar-grab，chrome.js syncGrab）。
      原本＝實心骨牌、hover／開著中央的圓孔淡出來（--hole，2026-11-18～12-01） */
   .bar-grab { position: absolute; top: 0; bottom: 0; left: 0; background: currentColor; }
+  /* menu 鈕的直條從畫面最左緣鋪到格子的右緣（user 2026-12-12：「default的時候，menu的marquee也會跑到左邊」）；抓著＝拉滿這整段（chrome.js syncGrab）。
+     直條那層往左多鋪一個畫面寬、切在框的上下右與畫面左緣（clip-path；框的 overflow 切不到框外）。這一整段都算 menu 鈕（看起來就是它，hover／點都算） */
+  .menu-btn .bar-rect { overflow: visible; clip-path: inset(0 0 0 -100vw); }
+  .menu-btn .bar-rect::before { left: calc(-1 * (var(--ph-tile) + 100vw)); }
+  /* 右下角右圖鈕（手機）＝鏡射：格子的左緣鋪到畫面最右緣（同一天：「手機上的ASCII btn也改成跟左邊的menu btn一樣好了」） */
+  .figure-btn .bar-rect { overflow: visible; clip-path: inset(0 -100vw 0 0); }
+  .figure-btn .bar-rect::before { right: -100vw; }
   /* 手機右圖 dialog 裡那顆關閉鈕＝只是可以點的範圍、自己不畫：看到的是底下底列那顆（.figure-btn，dialog 開著留著、不糊，見下面 .is-object 那幾條），
      開＝抓直條拉寬到整格、關＝倒著縮回去，同 menu 鈕（chrome.js syncGrab；user 2026-12-02：「ASCII在打開的時候，btn應該跟menu的做法一樣，反向動畫也是」。
      原本這顆直接是整格實心、跟著 dialog 淡進淡出，底列那顆淡掉） */

@@ -215,7 +215,8 @@ export function initWorks() {
       hit.disabled = !label;
       if (label) hit.removeAttribute('aria-hidden'); else hit.setAttribute('aria-hidden', 'true');   // 點了沒事的（放映正中的圖片）＝報讀不念這顆沒名字的鈕（WCAG 4.1.2）；圖本身照念 alt
       const en = { 播放: 'Play', 放大: 'Enlarge', 上一個: 'Previous', 下一個: 'Next' }[label] || '';
-      setLabel(hit, label && title ? `${label}：${title}` : label, title ? `${en}: ${titleEn}` : en);   // 報讀名稱跟語言走（user 2026-11-25）
+      // 報讀名稱跟語言走（user 2026-11-25）；停用的那顆（正中的圖片）也給作品名：照舊 aria-hidden 不念，只是 Freego（HM1410200C）不收沒名字的鈕
+      setLabel(hit, label ? (title ? `${label}：${title}` : label) : title, label ? (title ? `${en}: ${titleEn}` : en) : titleEn);
       if (!bento && Math.abs(pos) > 1) w.setAttribute('aria-hidden', 'true'); else w.removeAttribute('aria-hidden');   // 放映時藏著的不給讀
     });
     if ((side === '1' || side === '-1') && had instanceof HTMLButtonElement && had.disabled) /** @type {HTMLElement | null} */ (list.querySelector(`.work[data-pos="${side}"] .work-hit`))?.focus({ preventScroll: true });

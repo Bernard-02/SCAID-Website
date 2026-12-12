@@ -36,16 +36,21 @@ function syncGrab(btn) {
   if (bar?.anim) { if (want !== bar.grab) { bar.grab = want; bar.anim.reverse(); } return; }
   if (!want) return;
   rect.classList.add('is-grab');   // 直條先停住（page.css），照停住的位置找那根
-  const B = rect.getBoundingClientRect().width, w = B * 20 / 45, tile = PH_TILE * w;   // 直條寬＝logo 的直條 20、格寬＝骨牌 45（＝page.css .bar-rect::before 的 --ph-w）；不用 clientWidth：捨成整數 px、直條位置會偏
-  const t = getComputedStyle(rect, '::before').transform;
-  const x0 = new DOMMatrixReadOnly(t === 'none' ? undefined : t).m41 - tile;   // ::before 從框的左邊再往左一段圖樣寬起（page.css inset）
+  const box = rect.getBoundingClientRect(), B = box.width, w = B * 20 / 45, tile = PH_TILE * w;   // 直條寬＝logo 的直條 20、格寬＝骨牌 45（＝page.css .bar-rect::before 的 --ph-w）；不用 clientWidth：捨成整數 px、直條位置會偏
+  const cs = getComputedStyle(rect, '::before'), m = new DOMMatrixReadOnly(cs.transform === 'none' ? undefined : cs.transform).m41;
+  const x0 = parseFloat(cs.left) + m;   // 直條那層的左緣：一般＝框的左邊再往左一段圖樣寬（page.css inset）、menu 鈕再多一個畫面寬（chrome.css）
+  // menu 鈕＝直條從畫面最左緣鋪到格子的右緣、抓著＝拉滿這整段（user 2026-12-12：「打開的時候會是從最左邊一整條黑色的，hover也是這個邏輯」
+  // 「default的時候，menu的marquee也會跑到左邊」）；右下角右圖鈕＝鏡射：格子的左緣到畫面最右緣（同一天：「手機上的ASCII btn也改成跟左邊的menu btn一樣好了」）。
+  // 抓的是這整段正中最近的那根。ponytail: 兩端是抓的當下量的 px，開著跨斷點改視窗寬（內距 16／20／60）會對不準，放開再抓就好
+  const farL = btn.classList.contains('menu-btn') ? box.left : 0, farR = btn.classList.contains('figure-btn') ? html.clientWidth - box.right : 0;
+  const mid = (B + farR - farL) / 2;
   let x = 0, d = Infinity;
-  for (let k = 0; k < 3; k++) for (const p of PH) { const at = x0 + (k * PH_TILE + p) * w, dd = Math.abs(at + w / 2 - B / 2); if (dd < d) { d = dd; x = at; } }
+  for (let at0 = x0; at0 < B + farR; at0 += tile) for (const p of PH) { const at = at0 + p * w, dd = Math.abs(at + w / 2 - mid); if (dd < d) { d = dd; x = at; } }
   const g = /** @type {HTMLElement & { anim?: Animation, grab?: boolean }} */ (document.createElement('i'));
   g.className = 'bar-grab'; g.grab = true;
   rect.append(g);
   const easing = getComputedStyle(html).getPropertyValue('--ease-wipe').trim() || 'ease';   // 同 hover 的帶（item-marquee.js）
-  g.anim = g.animate([{ left: `${x}px`, width: `${w}px` }, { left: '0px', width: '100%' }], { duration: prefersReducedMotion() ? 0 : DUR.fast * 1000, easing, fill: 'both' });
+  g.anim = g.animate([{ left: `${x}px`, width: `${w}px` }, { left: `${-farL}px`, width: `${B + farL + farR}px` }], { duration: prefersReducedMotion() ? 0 : DUR.fast * 1000, easing, fill: 'both' });
   g.anim.onfinish = () => { if (!g.grab) { g.remove(); rect.classList.remove('is-grab'); } };   // 縮回去了＝拿掉、直條接著跑
 }
 // 選單捲動框兩端的淡出＋糊（chrome.css .site-menu-nav）：CSS 用 scroll-driven；不支援的瀏覽器（iPadOS／iOS 26 以前的 Safari、Firefox）照同一套算式在這裡寫那四個數
@@ -119,6 +124,10 @@ function setNews(open) {
   const bar = /** @type {HTMLElement | null} */ (document.querySelector('.site-bar .bar-news'));
   clearTimeout(risingTimer); clearTimeout(handTimer);
   bar?.setAttribute('aria-expanded', String(open));   // 底列的動態＝展開清單的鈕：報讀要知道它展開了沒（WCAG 4.1.2）
+  // logo 的報讀名稱：展開著點它＝收回首頁（click 委派）→ 用它自己的「回首頁」；收著＝去關於（router.js updateNavActive）
+  const logo = document.querySelector('#site-header .site-logo');
+  if (open) logo?.removeAttribute('aria-labelledby');
+  else if (document.body.dataset.page === 'index') logo?.setAttribute('aria-labelledby', 'nav-about');
   if (bar && !open) bar.inert = false;
   if (open) {   // 收到一半又開＝先收完再照常升上來
     endNewsClosing(); html.classList.add('news-open', 'news-rising'); awayNews();
@@ -152,13 +161,13 @@ function setNews(open) {
 }
 
 // 深色模式（user 2026-11-21；variables.css :root[data-theme="dark"]）：選單 EN 上面那顆切。
-// 一進來照訪客的當地時間決定（user 2026-11-27：「根據使用者的time zone，決定它打開的是night還是day」「之後還可以切換，只是一進來會這樣決定」）：
-// 6:00～17:59＝白天、其他＝夜晚；決定的、切過的都記 sessionStorage（這次瀏覽：換頁、重新整理照舊，關掉分頁下次再照時間）。原本記 localStorage、預設淺色。
-// 一進頁的套用在各頁 <head> 的 inline script（CSS 之前，免得閃白；那邊也寫 THEME_KEY 與 -auto）；這裡管切換、鈕的 aria-pressed（header 注入後 main.js 也呼叫一次）、下面的 autoTheme
-const THEME_KEY = 'scaid:theme', AUTO_KEY = 'scaid:theme-auto';
-const byClock = () => { const h = new Date().getHours(); return h >= 6 && h < 18 ? 'light' : 'dark'; };
+// 跟著瀏覽器（系統）的深淺色（user 2026-12-12：「我想要網站的mode是跟隨browser的mode，不根據實際的白天或黑夜」；11-27～12-12 是照當地時間 6:00／18:00）：
+// 自己按過切換鈕＝記 sessionStorage（這次瀏覽：換頁、重新整理照舊，關掉分頁下次再跟瀏覽器）、之後不再跟；沒按過＝一直跟，開著時瀏覽器換了也淡過去（initChrome 聽 DARK_MQ）。
+// 一進頁的套用在各頁 <head> 的 inline script（CSS 之前，免得閃白；同一套判斷）；這裡管切換、鈕的 aria-pressed（header 注入後 main.js 也呼叫一次）
+const THEME_KEY = 'scaid:theme', DARK_MQ = matchMedia('(prefers-color-scheme: dark)');
 /** @param {string} k */
 const sessionGet = (k) => { try { return sessionStorage.getItem(k) || ''; } catch { return ''; } };
+const wantTheme = () => sessionGet(THEME_KEY) || (DARK_MQ.matches ? 'dark' : 'light');
 export function syncTheme() {
   document.querySelectorAll('.theme-btn').forEach(b => {
     b.setAttribute('aria-pressed', String(html.dataset.theme === 'dark'));
@@ -170,8 +179,7 @@ export function syncTheme() {
 let lightsOff = false;
 /** @param {string} page @param {boolean} [fade] false＝不整張交叉淡化（關燈：背景、logo 的顏色自己過場，見 lights） */
 export function syncPageTheme(page, fade = true) {
-  // 沒記到（瀏覽器擋 sessionStorage）＝照時間、同 inline script：不然晚上一進來是夜晚、這裡讀到空的又把它淡回白天
-  const dark = lightsOff || page === 'works' || (sessionGet(THEME_KEY) || byClock()) === 'dark';
+  const dark = lightsOff || page === 'works' || wantTheme() === 'dark';
   // 作品頁＝黑底白字、不是夜晚的藍底（user 2026-12-04：「作品頁面改成黑底，白字，brush是原始的光」；12-02 主色改藍之後它跟著夜晚變成藍底）：
   // 夜晚那組再多掛 data-black（variables.css 把底換成黑、bg.js 把光換成原來的光）。別頁放影片的關燈照舊是夜晚的藍
   const black = page === 'works';
@@ -188,30 +196,12 @@ export function syncPageTheme(page, fade = true) {
 }
 function toggleTheme() {
   const dark = html.dataset.theme !== 'dark';
-  try { sessionStorage.setItem(THEME_KEY, dark ? 'dark' : 'light'); sessionStorage.removeItem(AUTO_KEY); } catch {}   // 自己切過＝不再自動換（autoTheme）
+  try { sessionStorage.setItem(THEME_KEY, dark ? 'dark' : 'light'); } catch {}   // 自己切過＝不再跟瀏覽器
   // 切換＝整個畫面 fade 過去（user 2026-11-21；motion.js fadeSwap）
   fadeSwap(() => {
     if (dark) html.dataset.theme = 'dark'; else delete html.dataset.theme;
     syncTheme();
   });
-}
-
-// 開著的時候跨過 6:00／18:00＝自動淡到另一個模式，只做一次（user 2026-11-27：「如果我5：59打開網頁，會顯示白天，但如果到了6.，那麽畫面會fade成黑夜，只做第一次」）。
-// 還是一進來照時間決定的那個（-auto，inline script 設的）才換；自己切過、或已經自動換過一次＝不換。過場同切換（syncPageTheme：作品頁、放影片照舊暗，換的是記下來的那個）。
-// 睡眠／分頁在背景時 timer 會晚到＝回到前景再看一次；重新整理時已經跨過＝inline script 直接換（同樣只算這一次）
-let autoTimer = 0;
-function autoTheme() {
-  clearTimeout(autoTimer);
-  if (!sessionGet(AUTO_KEY)) return;
-  const now = byClock();
-  if (sessionGet(THEME_KEY) !== now) {
-    try { sessionStorage.setItem(THEME_KEY, now); sessionStorage.removeItem(AUTO_KEY); } catch {}
-    syncPageTheme(document.body.dataset.page || '');
-    return;
-  }
-  const next = new Date(), h = next.getHours();
-  next.setHours(h < 6 ? 6 : h < 18 ? 18 : 30, 0, 0, 0);   // 30＝明天 6:00
-  autoTimer = window.setTimeout(autoTheme, next.getTime() - Date.now() + 500);   // 多等 0.5 秒＝確定已經過了那一刻
 }
 
 // 換頁／Esc：選單、首頁展開全收（main.js initPageModules 每次換頁呼叫）。news＝false：只收選單、首頁展開先留著（router.js 換頁前用）
@@ -602,11 +592,11 @@ function openNewsAt(i) {
 }
 
 export function initChrome() {
+  // 瀏覽器換深淺色＝跟著淡過去（沒自己切過才跟；作品頁、放影片照舊暗＝syncPageTheme 自己判斷）
+  DARK_MQ.addEventListener('change', () => { if (!sessionGet(THEME_KEY)) syncPageTheme(document.body.dataset.page || ''); });
   // 圖片不能右鍵、不能拖出去存（user 2026-11-25：「要禁止右鍵存取圖片的功能，一律沒辦法右鍵對圖片進行操作。logo跟ASCII圖片也是」）：
   // 圖（含 lightbox、縮圖）、影片、右圖 object 的畫布、logo（CSS mask 畫的、整個是連結）按右鍵＝沒有選單；拖到桌面＝存檔，也擋（Firefox 不認 CSS 的 user-drag）。
   // 手機長按＝chrome.css -webkit-touch-callout。YouTube 的 iframe 是別人的頁、管不到
-  autoTheme();
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) autoTheme(); });
   const PROTECT = 'img, canvas, video, .site-logo';
   for (const type of ['contextmenu', 'dragstart']) document.addEventListener(type, (e) => { if (e.target instanceof Element && e.target.closest(PROTECT)) e.preventDefault(); });
   // 選單兩端的淡出＋糊（上面 menuEdges，不支援 scroll-driven 的瀏覽器）：捲、視窗變大小、換語言（選項的高變了）都重算
@@ -630,6 +620,8 @@ export function initChrome() {
     if (t.closest('.figure-btn')) { openObjectDialog(e); return; }
     // 首頁展開著、底列正中那顆（user 2026-11-25）：收回去；鈕跟著藏起來＝焦點還給打開它的底列動態
     if (t.closest('.news-btn')) { setNews(false); /** @type {HTMLElement | null} */ (document.querySelector('.bar-news'))?.focus({ preventScroll: true }); return; }
+    // 展開著點 logo＝收回去、留在首頁（user 2026-12-12：「應該是關閉news回到index，而不是去about頁面」）；preventDefault＝router 不換頁
+    if (t.closest('.site-logo') && html.classList.contains('news-open')) { e.preventDefault(); setMenu(false); setNews(false); return; }
     if (t.closest('.object-canvas')) return;   // dialog 裡的 object：點它＝露出名字、拖＝轉視角（object.js），不算「點任何地方都關」
     if (t.closest('.figure-prev')) { stepFigure(-1); return; }
     if (t.closest('.figure-next')) { stepFigure(1); return; }

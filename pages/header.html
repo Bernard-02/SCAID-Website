@@ -20,7 +20,8 @@
   <!-- 右圖的 object（user 2026-11-22；js/modules/ui/object.js）：一個 3D 模型用同一種 stroke 的疏密排出來，定時換下一個。
        放在殼上＝換頁不重來。桌面：固定疊在當頁右圖那一格（page.css .page-figure，那一格只是佔位置）；
        手機：平常不出，點右緣那顆鈕才搬進放大 dialog 裡 -->
-  <canvas class="object-canvas" role="img" aria-label=""></canvas>
+  <!-- 還沒有 object＝藏起來不報讀；有了 object.js report() 才掛 role="img"＋名字（Freego HM1110100C：role="img" 不能沒有名字） -->
+  <canvas class="object-canvas" aria-hidden="true"></canvas>
 
   <!-- 全屏選單：透明、只占左欄（--menu-w），開著時內容往右推同寬、logo 不動（首頁長條原地換鎖定版）。文字依語言切換（data-zh／data-en，lang.js） -->
   <!-- 不標 role="dialog" aria-modal（2026-12-03 拿掉）：選單不是 modal——焦點可以離開、開關它的 menu 鈕在外面，標了報讀軟體會把外面的東西（menu 鈕）當成碰不到的。
@@ -86,6 +87,8 @@
          永遠在畫面正中、寬＝--col-w＝logo 寬。首頁：點了原地展開清單、定位到看到的那則（chrome.js 攔）；內頁：整塊淡掉。
          是鈕、不是連結（user 2026-11-25：「hover這個news為什麽是admission呢？應該是news才對，兩者不要搞混了」；原本 a href="admission.html"＝沒 JS 的備援、hover 顯示入學的網址） -->
     <button type="button" class="bar-news" aria-expanded="false">
+      <!-- 後台的標題還沒到（或一則都沒有）時鈕不是空的（Freego HM1410200C）；名字＝「最新消息」＋看得到的標題＝含畫面上的字（WCAG 2.5.3） -->
+      <span class="sr-only" data-en="News">最新消息</span>
       <span class="bar-news-track"><span class="bar-news-copy"></span></span>
     </button>
     <!-- 作品頁的兩種排法（user 2026-11-23）：放映（slideshow）／總覽（bento）。只在作品頁、跟首頁的動態同一格（畫面正中；css/components/works.css）。

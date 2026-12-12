@@ -121,7 +121,8 @@ const sized = (src, need) => {
   return `${src}?${q}&withoutEnlargement=true&quality=80`;
 };
 
-/** 圖的貼圖（同一個網址共用；載好才有 tex、載不到＝failed） @type {Map<string, { tex: WebGLTexture | null, failed: boolean }>} */
+/** 圖的貼圖（同一個網址共用；載好才有 tex、載不到＝failed；w／h＝貼圖那張的寬高，頁面上的原圖還沒到時 placeOf 拿它算比例）
+ *  @type {Map<string, { tex: WebGLTexture | null, failed: boolean, w?: number, h?: number }>} */
 const textures = new Map();
 /** @param {string} src @param {{ w: number, h: number, cover: boolean }} [need] 這張圖在畫面上的框（裝置 px）：畫得比 TEX_MAX 大的照它留解析度 */
 function textureOf(src, need) {
@@ -149,6 +150,10 @@ function textureOf(src, need) {
     // 寬高不是 2 的次方（WebGL 1）＝不能 repeat、不能 mipmap
     for (const [k, v] of [[g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE], [g.TEXTURE_MIN_FILTER, g.LINEAR], [g.TEXTURE_MAG_FILTER, g.LINEAR]]) g.texParameteri(g.TEXTURE_2D, k, v);
     try { g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, c); entry.tex = tex; } catch (e) { entry.failed = true; console.warn('[thumb-board] 貼圖', e); }
+    // 貼圖（縮過的）常比頁面上的原圖先到：先量的位置是照「還不知道比例」算的（cover 取整張＝被擠扁），有了比例就重量
+    // （user 2026-12-12：iPhone 13 mini 上 Hero 出場時「scale 會先跑掉，再恢復正常 size」；原圖到了 load 那一下才對回來）
+    entry.w = im.naturalWidth; entry.h = im.naturalHeight;
+    shown.forEach(b => { if ((b.img.currentSrc || b.img.src) === src) b.place = null; });
     if (!raf && shown.size) raf = requestAnimationFrame(frame);   // 減少動態時迴圈停著＝貼圖到了再畫一次
   });
   im.src = url;
@@ -174,14 +179,16 @@ function placeOf(b) {
   const { img, row } = b, r = img.getBoundingClientRect(), o = row.getBoundingClientRect(), cs = getComputedStyle(img);
   let w = r.width, h = r.height, x = 0, y = 0, crop = [1, 1, 0, 0];
   const pos = () => cs.objectPosition.split(' ').map(v => (parseFloat(v) || 0) / 100);   // ponytail: 只認 %（全站都是 %／left、bottom 這種關鍵字＝算成 %）
-  if (/contain|scale-down/.test(cs.objectFit) && img.naturalWidth && img.naturalHeight) {
-    const s = Math.min(r.width / img.naturalWidth, r.height / img.naturalHeight, cs.objectFit === 'scale-down' ? 1 : Infinity);
-    w = img.naturalWidth * s; h = img.naturalHeight * s;
+  // 原圖還沒到（naturalWidth 0）＝用貼圖的寬高（同一張圖縮過＝比例一樣）。ponytail: scale-down 要的是原圖的實際大小，貼圖比較小＝原圖到之前可能畫小一點，到了（load）就對回來
+  const tx = textures.get(img.currentSrc || img.src), nw = img.naturalWidth || tx?.w || 0, nh = img.naturalHeight || tx?.h || 0;
+  if (/contain|scale-down/.test(cs.objectFit) && nw && nh) {
+    const s = Math.min(r.width / nw, r.height / nh, cs.objectFit === 'scale-down' ? 1 : Infinity);
+    w = nw * s; h = nh * s;
     const [px, py] = pos();
     x = (r.width - w) * px; y = (r.height - h) * py;
-  } else if (cs.objectFit === 'cover' && img.naturalWidth && img.naturalHeight) {
+  } else if (cs.objectFit === 'cover' && nw && nh) {
     // cover（Hero）：畫布＝整個框，貼圖只取看得到的那一塊（shader 的 uCrop）；貼圖的 y 是反的（UNPACK_FLIP_Y）＝從底下算
-    const s = Math.max(r.width / img.naturalWidth, r.height / img.naturalHeight), vw = r.width / (img.naturalWidth * s), vh = r.height / (img.naturalHeight * s), [px, py] = pos();
+    const s = Math.max(r.width / nw, r.height / nh), vw = r.width / (nw * s), vh = r.height / (nh * s), [px, py] = pos();
     crop = [vw, vh, (1 - vw) * px, (1 - vh) * (1 - py)];
   }
   // unit＝板條照多寬的圖算（px；Hero＝老師那張照片的寬，page.css --board-unit）；沒設（縮圖、照片）＝0＝照這張圖自己的寬

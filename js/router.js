@@ -129,6 +129,10 @@ async function loadPage(route, search = '', fromUserNav = false) {
     const fromWorks = document.body.dataset.page === 'works' && route.page !== 'works' && route.page !== 'index' && !prefersReducedMotion();
     if (logoFirst) main.style.transition = 'none';
     root.classList.add('page-leaving');
+    // 進出作品頁：背景的筆刷跟著淡出、淡完清空（user 2026-12-12：「從別的頁面進入作品頁面時，會先净空brush（跟切換畫面同步進行）」「離開的時候也要」）：
+    // html.bg-clearing＝畫布淡掉（bg.css），拿掉的那一下 bg.js 清空光跡、畫布淡回來（空的）。至少等一段淡出（首頁 → 作品不等淡出就換內容）
+    const worksSwitch = (route.page === 'works') !== (document.body.dataset.page === 'works'), t0 = performance.now();
+    root.classList.toggle('bg-clearing', worksSwitch);
     const [res] = await Promise.all([fetching, wait(prefersReducedMotion() || logoFirst ? 0 : DUR.fade * 1000), strokeFirst]);
     if (isStale()) return;
     if (!res.ok) throw new Error(`Failed to load ${route.htmlFile}`);
@@ -151,6 +155,7 @@ async function loadPage(route, search = '', fromUserNav = false) {
     if (logoFirst || fromWorks) root.classList.add('logo-moving');
     const moved = logoFirst || fromWorks ? wait(DUR.slow * 1000).then(() => { root.classList.remove('logo-moving'); syncObject(); logoPage(); }) : null;
     document.body.dataset.page = route.page;
+    if (worksSwitch) setTimeout(() => { if (!isStale()) root.classList.remove('bg-clearing'); }, Math.max(0, DUR.fade * 1000 - (performance.now() - t0)));
     current = { page: route.page, search };
     logoPage();   // logo：回首頁＝繼續在系名的 stroke 和文字之間來回；到內頁＝stroke 換成右圖 object 的長度（從首頁來＝移完才換，見上）
     // 後台的內容換好才淡入（user 2026-11-22）；後台慢就最多等 1.5 秒、先淡入（內容晚到再畫）
@@ -171,7 +176,7 @@ async function loadPage(route, search = '', fromUserNav = false) {
       history.replaceState(null, '', pushPath(NOT_FOUND_ROUTE));
       loadPage(NOT_FOUND_ROUTE);
     } else {
-      root.classList.remove('page-leaving');   // 連 404 都載不到：至少別讓畫面停在淡出
+      root.classList.remove('page-leaving', 'bg-clearing');   // 連 404 都載不到：至少別讓畫面停在淡出
     }
   } finally {
     main.style.transition = '';   // logoFirst 半路放棄（被新的導航取代／出錯）也要接回去

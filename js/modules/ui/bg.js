@@ -4,7 +4,7 @@
  * 要調整＝先改試驗場、再把改到的那幾段照原文抽過來。標「網站自己的（試驗場沒有）」或註解寫「網站：」的那幾段，試驗場沒有。
  * 游標一動就畫出光（WebGL 的光跡「光有 movement」＋筆觸試驗場的筆刷），光自己會淡掉；隔著看得見的中空板（板條錯位、反光、邊線）。
  * 網站用的設定（user 2026-11-26 選的）：中空板＝看得見、筆刷＝整支筆（開站、換頁、定時隨機換一支）、錯位 1.5、深淺 100%、
- * 濃度＝bg.css 畫布的 opacity；光的顏色：白天＝主色藍、夜晚＝淡藍 #a4c8e1，各一種光（2026-12-04；12-02～12-04 兩邊都是粉 #f4b3c6；原本白天粉彩、夜晚隨機抽「原來的光」或「粉彩」）。
+ * 濃度＝bg.css 畫布的 opacity；光的顏色：白天、夜晚都是淡藍 #a4c8e1 一種光（2026-12-12；12-04～12-12 白天是主色藍；12-02～12-04 兩邊都是粉 #f4b3c6；原本白天粉彩、夜晚隨機抽「原來的光」或「粉彩」）。
  * main.js 開機叫一次（BG 開關）；畫布在 <main> 外面＝換頁不重來。減少動態、強制色彩＝不放（列印 bg.css 藏）
  */
 import { SHADERS } from './bg-shaders.js';
@@ -577,8 +577,6 @@ void main() {
     // 夜晚的底是藍的：光用加的（screen）疊上去，橙色會變成藕色、黃色變成卡其 → 這四種是直接蓋在頁面上（shader 的 + ONE：沒有光的地方畫布是透明的），最濃＝色票的顏色
     // 網站：夜晚的光＝淡藍（user 2026-12-04：「我想要把粉色改成A4C8E1」；原本是上面四種裡的粉 #f4b3c6＝試驗場那一筆，換掉了）
     { id: 'sky', name: '淡藍', colors: ['#a4c8e1'], one: true, say: ONE },
-    // 網站（試驗場還沒有）：白天的光＝主色藍（user 2026-12-04：「白天的背景改成粉色，字是黑色，然後brush是藍色」）；showMode 白天換成它
-    { id: 'blue', name: '藍', colors: ['#120a8f'], one: true, say: ONE },
   ];
   const LIGHT = PALS.find((p) => p.id === 'sky');   // 白天、夜晚都用的那一種（user 2026-12-02 比完上面幾種：「決定了，就用粉色好了」＝夜晚，同一天：「白天也改成粉色好了」；之前夜晚是這幾種裡抽一種、白天是粉彩）
   // uPal 有五格：不到五個顏色就輪著填（一個＝五格都是它；兩個＝甲乙甲乙甲，頭尾同色＝繞一圈接得起來）
@@ -758,7 +756,7 @@ void main() {
     gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, haze.t); gl.uniform1i(I.u('uSoft'), 2);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, bufs[flip].t); gl.uniform1i(I.u('uBufferA'), 0); gl.uniform1i(I.u('uChannel0'), 0);
     gl.uniform2f(I.u('uResolution'), w, h); gl.uniform1f(I.u('uTime'), time); gl.uniform1f(I.u('uLook'), look.u); gl.uniform1f(I.u('uBend'), bend); gl.uniform1f(I.u('uGlass'), paned ? glass : 0);
-    gl.uniform1f(I.u('uTint'), pal.one ? 2 : pal.flat ? 1 : 0); gl.uniform1f(I.u('uDay'), pal.flat && !pal.one && isDay() ? 1 : 0);   /* 網站：!pal.one＝一種光的白天也蓋在頁面上（粉底上的藍光，同夜晚藍底上的粉光），不畫白紙；重搬引擎時要留著 */ if (pal.flat) gl.uniform3fv(I.u('uPal[0]'), pal.flat); gl.uniform1f(I.u('uDepth'), depth);
+    gl.uniform1f(I.u('uTint'), pal.one ? 2 : pal.flat ? 1 : 0); gl.uniform1f(I.u('uDay'), pal.flat && !pal.one && isDay() ? 1 : 0);   /* 網站：!pal.one＝一種光的白天也蓋在頁面上（白底上的淡藍光，同夜晚藍底上的淡藍光），不畫白紙；重搬引擎時要留著 */ if (pal.flat) gl.uniform3fv(I.u('uPal[0]'), pal.flat); gl.uniform1f(I.u('uDepth'), depth);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     frames++;
     if (raw < 250) {   // 更久的＝分頁切走又回來，不算
@@ -836,18 +834,18 @@ void main() {
   addEventListener('touchcancel', () => { tap = null; leave(); }, { passive: true });
 
   // ── 網站自己的（試驗場沒有）──
-  // 白天／夜晚＝網站的 <html data-theme="dark">（預設淺色、不跟系統設定）。配色：白天＝主色藍（BLUE）、夜晚＝淡藍 #a4c8e1（LIGHT，上面設定那一行）
+  // 白天／夜晚＝網站的 <html data-theme="dark">（預設淺色、不跟系統設定）。配色：白天、夜晚都是淡藍 #a4c8e1（LIGHT，上面設定那一行；user 2026-12-12：「白天是白色底，然後深藍字，brush是淺藍色」）
   // （user 2026-12-02：夜晚先給了四個顏色「是四種光，不是組合的色票」、再加一個，在試驗場比完——含兩個顏色放一個色票的——「決定了，就用粉色好了」；
   // 同一天：「白天也改成粉色好了」——白天原本是粉彩（11-26 起）。夜晚同一天更早是只有原來的光，11-26 起是原來的光或粉彩抽一種）。
   // 夜晚＝直接蓋在頁面上（shader 的 + ONE：畫布沒有光的地方是透明的；bg.css 夜晚不混色、濃度 100%）；白天＝shader 畫白紙、紙往粉染（畫布不透明、濃度 80%）。
   // 顏色不用換了，換白天／夜晚只要重畫一幀（uDay 變了）
   // 作品頁例外（<html data-black>，chrome.js syncPageTheme；user 2026-12-04：「作品頁面改成黑底，白字，brush是原始的光」）＝光換成「原來的光」
-  // （PALS 的 orig＝代碼自己的藍白光，uTint 0＝配色那一段整個不跑）：這時畫布是不透明的黑＋光，bg.css 用 screen 疊在黑的頁面上；離開作品頁換回白天的藍／夜晚的粉
+  // （PALS 的 orig＝代碼自己的藍白光，uTint 0＝配色那一段整個不跑）：這時畫布是不透明的黑＋光，bg.css 用 screen 疊在黑的頁面上；離開作品頁換回淡藍
   const root = document.documentElement, isDay = () => root.dataset.theme !== 'dark';
-  // 白天＝藍（BLUE，user 2026-12-04：粉底黑字、藍的光；也蓋在頁面上＝設 uDay 那一行的 !pal.one），夜晚照舊粉
-  const ORIG = PALS.find((p) => p.id === 'orig'), BLUE = PALS.find((p) => p.id === 'blue');
+  // 白天的光也蓋在頁面上（白底上的淡藍）＝設 uDay 那一行的 !pal.one
+  const ORIG = PALS.find((p) => p.id === 'orig');
   let night = null, black = null;
-  const showMode = () => { const n = !isDay(), b = root.hasAttribute('data-black'); if (n === night && b === black) return; night = n; black = b; pal = b ? ORIG : n ? LIGHT : BLUE; wake(); };
+  const showMode = () => { const n = !isDay(), b = root.hasAttribute('data-black'); if (n === night && b === black) return; night = n; black = b; pal = b ? ORIG : LIGHT; wake(); };
   new MutationObserver(showMode).observe(root, { attributes: true, attributeFilter: ['data-theme', 'data-black'] });
   showMode();
   // 換頁、每 8 秒（PEN_MS；user 2026-11-28，原本 15 → 10 → 5 秒）＝隨機換一支筆（user 2026-11-26：「背景換頁面的時候，會隨機切換不同的筆刷」「隔大概15s就換下一個brush」）：
@@ -872,6 +870,14 @@ void main() {
   }
   new MutationObserver(([m]) => { if (m.oldValue !== document.body.dataset.page) { nextPen(true); if (canUp) up(); } })   // 同一頁只換 hash＝不算；換頁＝解析度要升回去的好時機（上面 canUp）
     .observe(document.body, { attributes: true, attributeFilter: ['data-page'], attributeOldValue: true });
+  // 進出作品頁（user 2026-12-12：「從別的頁面進入作品頁面時，會先净空brush（跟切換畫面同步進行）」「離開的時候也要」）：router.js 掛 html.bg-clearing＝畫布淡掉（bg.css），
+  // 拿掉的那一下（淡完了）＝筆跡、光跡、還在流的漆整個清掉，畫布淡回來的是空的。網站自己的介面，重搬引擎時要留著
+  let clearing = false;
+  new MutationObserver(() => {
+    const c = root.classList.contains('bg-clearing');
+    if (clearing && !c) { S = null; pend.length = 0; drips.length = 0; press = null; forget(performance.now(), true); wipe(); wake(); }
+    clearing = c;
+  }).observe(root, { attributes: true, attributeFilter: ['class'] });
   // ── 網站自己的（試驗場沒有）──
   // 畫布的框變了＝重配（fit：整張清空、光跡重來）。user 2026-12-01：LINE 的內建瀏覽器上下捲「這個頁面會突然關燈一下」——app 內建的瀏覽器，工具列跟著捲動收放＝
   // 整個網頁視窗一幀一幀變高變矮（Safari 不會：lvh 是固定的），每一幀都重配；ResizeObserver 又排在這一幀的 rAF 後面＝清空的畫布直接畫出去。

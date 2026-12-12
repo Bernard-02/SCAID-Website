@@ -11,6 +11,8 @@
  */
 import { registerPageCleanup } from './page-cleanup.js';
 import { prefersReducedMotion } from './reduce-motion.js';
+import { setLabel } from './lang.js';
+import { escapeHtml } from './escape-html.js';
 
 // 同一頁會被叫好幾次（後台的內容每換一次、段落收掉）：上一次掛的 listener、observer 先收掉，不然一份份疊上去、抓著已經換掉的段落
 /** @type {AbortController | null} */
@@ -21,11 +23,14 @@ export function initSectionNav() {
   const nav = /** @type {HTMLElement | null} */ (document.querySelector('#page-content .section-nav'));
   const titles = /** @type {HTMLElement[]} */ ([...document.querySelectorAll('#page-content .section-title')]);
   if (!nav) return;
-  if (!titles.length) { nav.innerHTML = ''; return; }   // 段落都收掉了（後台沒東西，main.js settle）＝之前排的矩形也拿掉
+  // HTML 裡是空的 div、有矩形才當導覽區（Freego HM1240102C：<nav> 不能是空的——後台的段落還沒到、或都收掉的時候就是空的）
+  if (!titles.length) { nav.innerHTML = ''; nav.removeAttribute('role'); setLabel(nav); return; }   // 段落都收掉了（後台沒東西，main.js settle）＝之前排的矩形也拿掉
+  nav.setAttribute('role', 'navigation'); setLabel(nav, '本頁段落', 'Sections on this page');
 
   titles.forEach((t, i) => { if (!t.id) t.id = `section-${i + 1}`; });
-  // 報讀名稱＝標題本身（aria-labelledby）→ 換語言自動跟著
-  nav.innerHTML = `<div class="section-nav-box">${titles.map((t, i) => `<button type="button" class="section-nav-dot" data-i="${i}" aria-labelledby="${t.id}"></button>`).join('')}</div>`;
+  // 報讀名稱＝標題本身（aria-labelledby）→ 換語言自動跟著。
+  // ponytail: 裡面那段看不見的字只給 Freego（HM1410200C 只認鈕裡的字、不認 aria-labelledby）：名字照舊算 aria-labelledby，換語言後這段舊了也不會被念到
+  nav.innerHTML = `<div class="section-nav-box">${titles.map((t, i) => `<button type="button" class="section-nav-dot" data-i="${i}" aria-labelledby="${t.id}"><span class="sr-only">${escapeHtml(t.textContent || '')}</span></button>`).join('')}</div>`;
   const box = /** @type {HTMLElement} */ (nav.firstElementChild);
   const dots = /** @type {HTMLElement[]} */ ([...box.children]);
   // 兩頭淡出的長度＝上／下捲過去多少（page.css 再跟 --f 取小的）＝同選單「有東西捲過去的那一邊才淡出」

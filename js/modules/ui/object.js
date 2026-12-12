@@ -51,7 +51,7 @@ const root = document.documentElement, wide = matchMedia('(min-width: 768px) and
 /** @type {Item[]} */ let list = [];
 /** @type {number[]} */ let order = [];
 let at = -1;
-/** @type {Item | null} */ let cur = null, nxt = null, pending = null;
+/** @type {Item | null} */ let cur = null, nxt = null, pending = null, bare = null;   // bare＝打開時還沒有模型的那一個（frame：到了才淡進來）
 /** @type {{ a: Float32Array, b: Float32Array } | null} */ let swap = null;   // 換的途中：舊的、新的每一根從什麼時候開始淡（0～1−FADE）
 let prog = 0, hold = 0, last = 0, raf = 0, W = 0, placed = '', drawn = '';
 let R = FRONT.slice(), spin = 0, restX = 0, restY = 0;   // 畫面上的姿態；預設自己轉到的角度；拖了還沒轉完的量（橫拖、直拖，弧度）
@@ -198,7 +198,10 @@ function load(/** @type {Item} */ o) {
 // 告訴 logo 現在是哪個 object（名字跟著網站語言；中文版 logo 中英一起出，en 給它用）；看不到＝null
 function report() {
   const o = nxt || cur, zh = !root.lang.startsWith('en');
-  if (canvas) canvas.setAttribute('aria-label', o ? (zh ? o.zh : o.en) : '');
+  if (canvas) {   // 沒有 object＝不是圖、藏起來（Freego HM1110100C：role="img" 的名字不能是空的）
+    if (o) { canvas.setAttribute('role', 'img'); canvas.setAttribute('aria-label', zh ? o.zh : o.en); canvas.removeAttribute('aria-hidden'); }
+    else { canvas.removeAttribute('role'); canvas.removeAttribute('aria-label'); canvas.setAttribute('aria-hidden', 'true'); }
+  }
   logoObject(o && (visible() || names()) ? { text: zh ? o.zh : o.en, en: o.en, zh, reveal } : null);
 }
 // 換成 o：舊的出場、新的進場，兩個都照當下的姿態一直轉（user 2026-11-27：「我想要3d模型在切換的時候不停下旋轉，下一個應該銜接上一個模型，它們是不會停止旋轉的」；
@@ -244,6 +247,10 @@ function frame(/** @type {number} */ now) {
   const dt = Math.min(64, now - last); last = now;
   if (!place()) return;
   if (!inDialog && document.querySelector('#figure-dialog[open]')) return;   // 放大 dialog 開著：殼上的畫布糊在後面（chrome.css）＝停著不畫
+  // 手機：沒打開時輪的只有名字（names，不抓模型）＝打開時這一個還沒有模型；到了＝從空白一根一根淡進來（同換下一個、同桌面第一個出場），
+  // 不是到了就整張畫上去（user 2026-12-12：「手機上reload頁面打開ASCII時，第一次圖片不是fade出來」）。名字在等的時候照舊是它（report 看 nxt || cur）
+  if (!nxt && cur && !cur.model) { load(cur); bare = cur; }
+  else if (!nxt && cur && cur === bare) { const o = cur; cur = bare = null; go(o); }   // 模型到了（載入是非同步的＝下一幀才看得到）
   if (nxt) { prog += dt / SWAP; if (prog >= 1) endSwap(); }
   else if (!cur) advance();
   // 露出名字＝停住不換（PC 游標在 object 上）；手機的 dialog 裡例外＝露著名字照樣換，logo 跟著換名字（user 2026-11-27：「頂部的logo應該要一直改變長度，根據圖片的變化」）
