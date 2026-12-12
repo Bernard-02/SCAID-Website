@@ -207,10 +207,12 @@
     position: absolute;
     left: calc(var(--u) * var(--x, 0));
     top: calc(var(--u) * var(--logo-stroke-vb-h) / 2);
-    --s: tan(atan2(var(--u), 1px));
+    /* 一個單位＝1rem/16（預設＝1px）、不寫 px：Freego CS2140401C（AA）字級要用相對單位（minify 會把 calc(…px) 算成 px）。
+       --s 用同一個單位除回去＝瀏覽器預設字級不是 16 的人，畫出來的大小照舊只看 --u；下面兩個 margin 跟著用 em */
+    --s: tan(atan2(var(--u), 0.0625rem));
     transform-origin: 0 0;
     transform: scale(var(--s)) translateY(-50%);
-    font-size: calc(33.28px / 1.07);
+    font-size: calc(33.28rem / 1.07 / 16);
     line-height: 1;
     white-space: nowrap;
     text-transform: uppercase;
@@ -219,8 +221,8 @@
   .logo-word .is-zh { font-size: calc(29.2em * 1.07 / 33.28); }   /* ＝29.2px（上一條的 em）；寫成 px 會被 Freego CS2140401C（AA）擋：字級要用相對單位 */   /* Regular（user 2026-12-02：「這邊的logo，中文不需要是粗的」；原本 Medium） */
   .logo-word.is-two { top: 0; transform: scale(var(--s)); }
   .logo-word.is-two > span { display: block; }
-  .logo-word.is-two > :first-child { margin-top: -3.83px; }
-  .logo-word.is-two > .is-zh { margin-top: 14.06px; }
+  .logo-word.is-two > :first-child { margin-top: calc(-3.83em * 1.07 / 33.28); }   /* ＝-3.83 個單位（這一行的字級＝33.28/1.07） */
+  .logo-word.is-two > .is-zh { margin-top: calc(14.06em / 29.2); }   /* ＝14.06 個單位（中文那行的字級＝29.2） */
   .logo-ruler { left: 0; visibility: hidden; pointer-events: none; }
   /* 底列的骨牌鈕（menu、右下角右圖）＝沒圖的佔位那排直條在框裡跑（user 2026-12-02：「這個menu的btn，改成我們設計的placeholder（marquee在跑的那個）」；
      直條畫在 page.css 佔位那條、.bar-rect::before）；hover／鍵盤聚焦／選單開著＝抓最靠近正中的那根、拉寬到整格（.bar-grab，chrome.js syncGrab）。
