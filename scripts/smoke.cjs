@@ -515,11 +515,12 @@ const menuGo = async (page, href) => { await openMenu(page); await page.waitForT
   await openMenu(m);
   await swap(m, '.lang-btn');
   assert((await m.textContent('main h1')).trim() === 'Regulations & Policies' && await m.title() === 'Regulations & Policies - SCAID', `切 en：當頁標題、分頁標題跟著換（${await m.title()}）`);
-  // 內頁選單開（手機全螢幕，user 2026-11-22）：內容不右推——導覽矩形照舊對齊 menu 鈕、內文在它右邊一個 rail（半欄＝38.75）
+  // 內頁選單開（手機全螢幕，user 2026-11-22）：內容不右推——導覽矩形照舊對齊 menu 鈕（2026-12-12 起右緣對右緣）、內文在內距右邊一個 rail（半欄＝38.75）
   await m.waitForTimeout(700);
   {
     const n = await rect(m, '.section-nav'), h = await rect(m, 'main .page-body');
-    assert(Math.abs(n.left - 16) < 2 && Math.abs(n.left - (await rect(m, '.menu-btn')).left) < 2 && Math.abs(h.left - n.left - 38.75) < 2,
+    const mb = await rect(m, '.menu-btn .bar-rect');
+    assert(Math.abs(mb.left - 16) < 2 && Math.abs(n.left + n.width - mb.left - mb.width) < 2 && Math.abs(h.left - 16 - 38.75) < 2,
       `手機內頁選單開：內容不右推、導覽矩形＝menu 鈕、內文再讓一個 rail（nav ${n.left} 內文 ${h.left}）`);
     // 選單開著（user 2026-11-21）：段落導覽淡出收起來、右邊內容不能 hover／點
     assert(await css(m, '.section-nav', 'visibility') === 'hidden' && await css(m, '.section-nav', 'opacity') === '0' && await css(m, '#page-content', 'pointerEvents') === 'none', '選單開：段落導覽收起來、內容不吃指標');
@@ -575,11 +576,11 @@ const menuGo = async (page, href) => { await openMenu(page); await page.waitForT
       w: parseFloat(s.width), h: parseFloat(s.height), round: s.borderRadius, cur: x.getAttribute('aria-current'), bg: s.backgroundColor }; });
     const ring = await m.$eval('.section-nav-dot:not([aria-current])', x => { const s = getComputedStyle(x, '::before'); return s.backgroundColor === 'rgba(0, 0, 0, 0)' && s.boxShadow.startsWith(getComputedStyle(x).color) && s.boxShadow.endsWith(' inset'); });
     const lead = await rect(m, 'main .page-lead');
-    assert(await m.$$eval('.section-nav-box > *', x => x.length === 4 && x.every(b => b.className === 'section-nav-dot')) && Math.abs(n.left - mr.left) < 1 && Math.abs(tp.top - lead.top) < 1 && Math.abs(lead.top - b.top) < 1
+    assert(await m.$$eval('.section-nav-box > *', x => x.length === 4 && x.every(b => b.className === 'section-nav-dot')) && Math.abs(n.left + n.width - mr.left - mr.width) < 1 && n.left > mr.left && Math.abs(tp.top - lead.top) < 1 && Math.abs(lead.top - b.top) < 1
       && Math.abs(tp.w - 0.45 * tp.fs) < 0.1 && Math.abs(tp.h - 1.6 * tp.fs) < 0.1 && tp.round === '0px' && tp.cur === 'true' && tp.bg !== 'rgba(0, 0, 0, 0)' && ring && await m.$eval('main h1', h => h.classList.contains('sr-only'))
       // 一格的框＝矩形的高、格與格之間 sm（user 2026-11-25：「anchor 之間的gap改成xs」「以這個高度爲主」→「nav 之間的gap是sm」；原本按鈕上下各留 0.25em）
       && await m.$eval('.section-nav-dot', x => Math.abs(x.getBoundingClientRect().height - parseFloat(getComputedStyle(x, '::before').height)) < 0.5),
-      `手機段落導覽：4 格（第一格＝第一段、在頁頂亮它）、矩形左緣對齊 menu 鈕、上緣＝起始線、沒輪到的是線框、一格的框＝矩形的高、頁標題只給報讀（left ${n.left} vs ${mr.left}、${JSON.stringify(tp)} vs 導言 ${lead.top}、線框 ${ring}）`);
+      `手機段落導覽：4 格（第一格＝第一段、在頁頂亮它）、矩形右緣對齊 menu 鈕的右緣（user 2026-12-12）、上緣＝起始線、沒輪到的是線框、一格的框＝矩形的高、頁標題只給報讀（right ${n.left + n.width} vs ${mr.left + mr.width}、${JSON.stringify(tp)} vs 導言 ${lead.top}、線框 ${ring}）`);
     // 半欄取整數 px（2026-12-04：左緣在小數 px 上，iPhone 摺疊開合時標題會位移一下）
     assert(Math.abs(b.left - 54.75) < 1 && Math.abs(b.left + b.width - 335.25) < 1 && Number.isInteger(b.left) && Number.isInteger(b.left + b.width),
       `手機內文左右各讓半欄（第 1 欄正中 → 第 4 欄正中）、左右緣在整數 px（${b.left}～${b.left + b.width}）`);
@@ -1021,8 +1022,10 @@ const menuGo = async (page, href) => { await openMenu(page); await page.waitForT
     '標題那塊到第一段 3xl（96px）、段跟段之間 2xl（64px）');
   const col2 = 60 + (1280 - 120 - 11 * 24) / 12 + 24;   // 內距＋一欄＋gutter
   { const ld = await rect(d, 'main .page-lead'); assert(Math.abs(ld.left - col2) < 1 && Math.abs(ld.top - 112) < 1, `about 內文從 col 2 起、第一個東西（導言）在起始線 112（user 2026-11-25：頁標題不出；導言 ${ld.left},${ld.top} vs ${col2}）`); }
-  const dotL = async () => (await rect(d, '.section-nav-dot')).left + 12;   // 矩形畫在 ::before、按鈕左右內距 0.6em
-  assert(await d.$$eval('.section-nav-dot', b => b.length) === 4 && Math.abs(await dotL() - 60) < 1, `段落導覽 4 格（2026-11-23 加了沿革）、矩形左緣對齊 menu 鈕（${await dotL()}）`);
+  // 矩形的右緣＝menu 鈕那一格的右緣（user 2026-12-12：「將nav btn對齊這個menu btn的右邊」；原本左緣對左緣）
+  const dotR = () => d.$eval('.section-nav-dot', x => x.getBoundingClientRect().right - parseFloat(getComputedStyle(x).paddingRight));   // 矩形畫在 ::before、按鈕左右內距 0.6em
+  const menuR = await d.$eval('.menu-btn .bar-rect', el => el.getBoundingClientRect().right);
+  assert(await d.$$eval('.section-nav-dot', b => b.length) === 4 && menuR > 70 && Math.abs(await dotR() - menuR) < 1, `段落導覽 4 格（2026-11-23 加了沿革）、矩形右緣對齊 menu 鈕的右緣（${await dotR()} vs ${menuR}）`);
   const navState = () => d.evaluate(() => ({ cur: [...document.querySelectorAll('.section-nav-dot')].findIndex(b => b.getAttribute('aria-current') === 'true'),
     tops: [...document.querySelectorAll('.page-section')].map(t => t.getBoundingClientRect().top) }));
   const settle = () => d.evaluate(() => new Promise(r => { let last = -1; const t = () => { if (scrollY === last) r(scrollY); else { last = scrollY; setTimeout(t, 150); } }; setTimeout(t, 150); }));
@@ -1140,7 +1143,7 @@ const menuGo = async (page, href) => { await openMenu(page); await page.waitForT
   }
   let h1r = await rect(d, '.section-nav');
   lr = await rect(d, '.site-logo');
-  assert(Math.abs(h1r.left - 288) < 2 && Math.abs(await dotL() - 288) < 1, `desktop 選單開：內容左緣＝選單右緣 288、段落導覽跟著右推（nav ${h1r.left}）`);
+  assert(Math.abs(h1r.left + h1r.width - menuR - 228) < 2 && Math.abs(await dotR() - menuR - 228) < 1, `desktop 選單開：內容左緣＝選單右緣 288（右推 228）、段落導覽跟著右推（nav 右緣 ${h1r.left + h1r.width} vs ${menuR + 228}）`);
   { const mb = await rect(d, '.menu-btn'), mr = await rect(d, '.menu-btn .bar-rect'), nav = await rect(d, '.site-menu-nav');
     assert(await css(d, '.site-menu', 'width') === '288px' && Math.abs(mb.width - mr.width) < 0.5 && nav.left === 0 && Math.abs(nav.width - 288) < 0.5,
       `desktop 選單固定寬 18rem；menu 鈕不撐＝play 留在原位（user 2026-11-24，原本滑到選單右緣）、選項的捲動框吃滿選單那一欄（鈕 ${mb.width}、選項框 ${nav.left}～${nav.left + nav.width}）`); }
@@ -1149,6 +1152,7 @@ const menuGo = async (page, href) => { await openMenu(page); await page.waitForT
   await d.waitForTimeout(600);
   const navR = await d.$$eval('.site-menu .nav-link, .site-menu .lang-btn', els => Math.max(...els.map(e => e.getBoundingClientRect().right)));
   h1r = await rect(d, '.section-nav');
+  h1r.left -= await d.$eval('.section-nav', n => parseFloat(getComputedStyle(n).marginLeft));   // 內容的左緣＝導覽那一格的左緣：矩形往右讓到 menu 鈕的右緣（2026-12-12）
   assert(h1r.left >= navR + 59 && Math.abs(h1r.left - 288) < 2, `800 寬選單開：內容左緣＝選單右緣、讓開選單字（nav ${h1r.left} 選單字右 ${navR}）`);
   await d.setViewportSize({ width: 1280, height: 800 });
   await d.keyboard.press('Escape');
@@ -2538,12 +2542,13 @@ const menuGo = async (page, href) => { await openMenu(page); await page.waitForT
       // 停著也一直畫、點一下＝漆往下流（user 2026-11-27；bg.js creep／splash）：停住、點一下各跑一段，同樣不出錯
       await b.waitForTimeout(600); await b.mouse.click(900, 300); await b.waitForTimeout(900);
       // 同寬只是矮一點（app 內建瀏覽器的工具列跟著捲動收放；user 2026-12-01 LINE「頁面會突然關燈一下」）＝畫布不重配；變高＝停了才重配。
-      // 重配清空的那一幀是透明的、不是黑的（alpha）。黑幀有沒有畫出去在 Edge 量（這支 WebKit 多半開不了 WebGL 2）
+      // 變高＝只看畫布有沒有換大小、不看變大：電腦忙的時候引擎會自己降內部解析度（2026-12-12 整輪跑時 800 → 800 → 645＝860 × 0.75，原本寫 h2 > h0 就掛）。
+       // 重配清空的那一幀是透明的、不是黑的（alpha）。黑幀有沒有畫出去在 Edge 量（這支 WebKit 多半開不了 WebGL 2）
       { const ch = () => b.$eval('.bg', c => /** @type {HTMLCanvasElement} */ (c).height), h0 = await ch();
         await b.setViewportSize({ width: 1280, height: 740 }); await b.waitForTimeout(500); const h1 = await ch();
         await b.setViewportSize({ width: 1280, height: 860 }); await b.waitForTimeout(500); const h2 = await ch();
         const alpha = await b.$eval('.bg', c => /** @type {HTMLCanvasElement} */ (c).getContext('webgl2')?.getContextAttributes()?.alpha);
-        assert(h1 === h0 && h2 > h0 && alpha === true && await css(b, '.bg', 'object-fit') === 'cover', `背景：同寬矮一點＝畫布不重配、變高才重配、清空時是透明的（${h0} → ${h1} → ${h2}，alpha ${alpha}）`);
+        assert(h1 === h0 && h2 !== h1 && alpha === true && await css(b, '.bg', 'object-fit') === 'cover', `背景：同寬矮一點＝畫布不重配、變高才重配、清空時是透明的（${h0} → ${h1} → ${h2}，alpha ${alpha}）`);
         await b.setViewportSize({ width: 1280, height: 800 }); }
       await openMenu(b);
       // 等兩個都補間完（只等 opacity 到 0.4 ± 0.01 的話，filter 還在 blur(3.9px)）

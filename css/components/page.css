@@ -64,7 +64,7 @@
      sticky 會把自己的框留在內容格子裡，捲到底時格子底只到「畫面底 − 底列高」→ 有高度的框會被頂上去；高 0 就不會 */
 
   /* 段落導覽：sticky 在 col 1、從內容的起始線（--top-h＝#page-content padding-top）往下排（user 2026-11-18；在 #page-content 裡 → 選單開時跟內容一起右推）。
-     字級同底列 → 矩形跟 menu 鈕同一套 em；寬＝矩形寬 → 矩形左緣對齊 menu 鈕。
+     字級同底列 → 矩形跟 menu 鈕同一套 em；寬＝矩形寬、右緣對齊 menu 鈕那一格的右緣（2026-12-12，下面 margin-left；原本左緣對齊左緣）。
      第一格＝第一段（user 2026-12-02：「我想要第一個是對齊第一個section的title，不是頂部」＝點了捲到第一段、不回頁頂；「但這個nav的位置還是需要對齊到頂部」＝導覽照舊從起始線排）。
      沒有回頁頂的那一格了（同一天：「新的版本就不能通過點擊左邊的nav回到頂部了」；11-25～12-01 有導言的頁最上面多一格 .section-nav-top＝導言、點了回頁頂）。
      一格的框＝矩形本身的高、格與格之間＝nav 的 gap sm（user 2026-11-25：「這個anchor 之間的gap改成xs好了，然後我發現它是有自己的box，我想要以這個高度爲主」→ 同一天改 sm：「nav 之間的gap是sm」；
@@ -87,6 +87,9 @@
     height: 0;
     align-self: start;
     width: 0.45em;
+    /* 矩形的右緣＝menu 鈕那一格（骨牌）的右緣（user 2026-12-12：「將nav btn對齊這個menu btn的右邊，手機也是這樣調整」；menu 鈕的直條同一天起從畫面最左緣鋪到
+       這一格的右緣＝那條帶的右端；原本矩形的左緣對齊這一格的左緣）：往右讓「骨牌寬 − 矩形寬」。骨牌寬＝chrome.css .bar-rect 的算式 */
+    margin-left: calc(var(--block-h) * 45 / 70 - 0.45em);
     /* --nav-h＝框最高多高＝錨點到 menu 鈕的骨牌上面隔一段 lg（dvh 才對得上 sticky）；--f＝淡出那一段多長（同選單的捲動框）。
        底＝骨牌的頂再往上 lg（user 2026-12-02：「這個nav 底部的fade應該要跟menu btn有更大的距離，目前感覺太靠近了」；原本到底列上緣 --bar-h＝剛好是骨牌的頂、
        淡掉的最後一格貼著它）。骨牌的頂＝畫面底往上 --bar-pad＋（底列那一行的高＋骨牌的高）÷ 2，算式同 chrome.css .site-menu 的 padding-bottom */
@@ -129,7 +132,7 @@
 
   /* 返回鈕（點進去的詳細頁，user 2026-11-10 草圖）：col 1 左上角、上緣＝內容第一行，sticky 停在那條線（手機也是，在左緣那一條裡）。
      圖示＝back（ai 的 back & previous；user 2026-11-24，原本是反過來的 play），大小同底列的 play 鈕。
-     字級同段落導覽、左緣對齊導覽矩形（＝menu 鈕）；padding＋負 margin＝點擊範圍放大但 icon 位置不動 */
+     字級同段落導覽、左緣對齊 menu 鈕那一格的左緣（導覽矩形 2026-12-12 改成對齊右緣，這顆沒跟著動）；padding＋負 margin＝點擊範圍放大但 icon 位置不動 */
   .back-btn {
     @apply text-md;
     --pad: 0.5em;
