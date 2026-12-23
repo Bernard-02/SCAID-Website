@@ -515,7 +515,8 @@
      無障礙 icon＋右邊一顆暫停（在播）或播放（停著），間距＝icon 寬的一半（user：「在它的右邊加上pause或play，這個gap就是這個icon的一半寬度」）。
      每一頁都在、選單開著也在、點得到；桌面＝畫面右下角、底列那一排（那一排高＝骨牌高＝這顆的高，同 .news-btn），手機＝右下角右圖鈕的上面隔 sm（user：「手機的這個就是在ASCII的btn上面」）。
      自己一層、不在底列裡（同 .news-btn）：首頁展開 news 時底列降到清單底下，這顆要留在上面。z 61＝底列（60）上面：桌面它落在底列那個滿版的框裡，在底下會點不到。
-     暫停、播放兩張疊在同一格、靠左（格寬＝寬的那張 play）＝換的時候無障礙 icon 不動、間距不變；換＝網站的 fade（同作品頁的排法鈕）。
+     暫停、播放兩張疊在同一格、置中（格寬＝寬的那張 play；user 2026-12-23：「pause的btn要對齊play的box的center，不是靠左對齊」，原本靠左）
+     ＝換的時候無障礙 icon 不動、兩張同一條中線；窄的 pause 左右各空 (45 − 27.551) / 2。換＝網站的 fade（同作品頁的排法鈕）。
      名字＝點了會做的事，另一個藏著（display none＝不算進報讀名稱）。
      淡、糊都掛在 .motion-face（包兩顆 icon 的那層）：掛在鈕上＝鈕變 backdrop root、背後的毛玻璃糊不到底下；掛在 icon 上＝mask 畫的、看不出糊（同 .news-btn） ── */
   .motion-btn { position: fixed; z-index: 61; right: var(--container-padding); bottom: var(--bar-pad); color: var(--theme-fg); -webkit-tap-highlight-color: transparent; }
@@ -532,11 +533,11 @@
     html.is-intro .motion-btn { transition: none; }
   }
   .motion-face { display: flex; align-items: center; gap: calc(var(--block-h) * 45 / 140); font-size: var(--block-h); transition: var(--transition-fade); }
-  .motion-state { display: grid; justify-items: start; }
+  .motion-state { display: grid; justify-items: center; }
   .motion-state .icon { grid-area: 1 / 1; transition: var(--transition-fade); }
   /* 手機（phone＝直式＋橫向）＝上下排：無障礙在上、暫停／播放在下（user 2026-12-23：「手機上的這個無障礙，我想要改成上下排列，無障礙在上，play pause在下」）。
-     間距照舊；兩張置中＝跟無障礙、下面的右圖鈕同一條中線（三個一樣寬：45、play 45，pause 窄） */
-  @media screen(phone) { .motion-face { flex-direction: column; } .motion-state { justify-items: center; } }
+     間距照舊；兩張置中（上面那條，桌面也是）＝跟無障礙、下面的右圖鈕同一條中線（三個一樣寬：45、play 45，pause 窄） */
+  @media screen(phone) { .motion-face { flex-direction: column; } }
   html:not(.motion-off) .motion-state .icon-play, html.motion-off .motion-state .icon-pause { opacity: 0; filter: blur(var(--blur)); }
   /* hover／鍵盤聚焦＝無障礙那張淡成反色版（accessibility-2：實心、人形挖空；user 2026-12-23：「hover 無障礙btn的時候，用後臺icon-2的那個，反色處理」）。
      兩張疊在同一格；只淡、不糊＝同深色模式鈕 hover 的 day／night（「hover它們時的轉換用fade處理即可」）。觸控不換（點完 :hover 會黏著） */
@@ -863,9 +864,8 @@
      half 比較窄，left 50% 會偏右約 2.6px；loud 跟 silence 只差 0.1px＝不用管。42.764 / 70＝icon.css .icon-half 的 --ar */
   .figure-dialog.is-half:not(.is-muted) .media-mute::after { left: calc(var(--block-h) * 42.764 / 70 / 2); }
   /* 全站動畫鈕：圓點在右邊那一張（pause／play）的正下方、不是整顆鈕的正中（user 2026-12-23：「圓點應該是加在pause的下面，不是它們的center」）。
-     那一張的左緣＝accessibility 的寬 45＋間距 22.5；pause 寬 27.551、play 寬 45（icon.css 的 --ar） */
-  .site-chrome .motion-btn::after { left: calc(var(--block-h) * (67.5 + 27.551 / 2) / 70); }   /* 兩個 class＝蓋得過上面那條 :is()（它算最重的那個選擇器） */
-  html.motion-off .motion-btn::after { left: calc(var(--block-h) * 90 / 70); }
+     那一格的左緣＝accessibility 的寬 45＋間距 22.5、格寬 45（play 的寬）；pause、play 都在格的正中＝同一個位置 90（2026-12-23 pause 改置中之前靠左＝兩個位置） */
+  .site-chrome .motion-btn::after { left: calc(var(--block-h) * 90 / 70); }   /* 兩個 class＝蓋得過上面那條 :is()（它算最重的那個選擇器） */
   /* 手機上下排：下面是右圖鈕（隔 sm，放不下 xs＋圓點）、右邊只剩內距＝圓點在暫停／播放的左邊、隔 xs、對在它的正中。
      play 跟鈕一樣寬；pause 窄、置中＝左邊多空 (45 − 27.551) / 2 */
   @media screen(phone) {
@@ -874,9 +874,10 @@
   }
   /* 這顆按了＝pause、play 換、圓點的位置跟著換：比照選單的選項（換語言時圓點先淡出、照新的字淡進來；user 2026-12-23：「這個play pause在hover的時候，
      比照menu的選項處理，圓點應該要先fade再出現，不是位移」）＝位置晚一段 --dur-fade 才換（0 秒的 transition＋delay），那段 .dot-swap 強制透明
-     （chrome.js 按下去掛、--dur-fade 後拿掉＝在新的位置淡進來）。!important：要蓋過上面 hover／聚焦那兩條（選擇器很重） */
-  .site-chrome .motion-btn::after { transition: opacity var(--dur-fade) var(--ease-standard), left 0s linear var(--dur-fade), right 0s linear var(--dur-fade); }
-  .motion-btn.dot-swap::after { opacity: 0 !important; }
+     （chrome.js 按下去掛、--dur-fade 後拿掉＝在新的位置淡進來）。!important：要蓋過上面 hover／聚焦那兩條（選擇器很重）。
+     只剩上下排（phone）要：桌面 pause 置中之後兩張的圓點同一個位置＝不用換、圓點留著不閃 */
+  .site-chrome .motion-btn::after { transition: opacity var(--dur-fade) var(--ease-standard), right 0s linear var(--dur-fade); }
+  @media screen(phone) { .motion-btn.dot-swap::after { opacity: 0 !important; } }
   @media (hover: hover) { :is(.figure-ctrl button:not(:disabled), .bar-works button, .play-btn, .news-btn, .footer-social a, .theme-btn, .motion-btn):hover::after { opacity: 1; } }
   html:not(.input-touch) :is(.figure-ctrl button, .bar-works button, .play-btn, .news-btn, .footer-social a, .theme-btn, .motion-btn):focus-visible::after { opacity: 1; }
   /* 上一個／下一個＝淡出 → 換 → 淡入（每一頁的 lightbox，user 2026-11-25：「lightbox 換圖的轉場用 fade 的吧」；11-24 只有作品頁；chrome.js stepFigure 掛 .is-swapping）。
