@@ -627,9 +627,9 @@ export function initChrome() {
     if (t.closest('.menu-btn')) { setMenu(!html.classList.contains('menu-open'), !e.detail); return; }   // detail 0＝鍵盤（Enter／空白鍵）
     if (t.closest('.theme-btn')) { toggleTheme(); return; }
     // 全站動畫的播放／暫停（user 2026-12-23；reduce-motion.js）：圖示、名字跟著 html.motion-off 換（chrome.css），各模組聽 scaid:motion
-    // 動畫鈕、輪播鈕按了＝icon 換了、hover 的圓點位置也換：先淡出、在新的位置淡進來（user 2026-12-23：「比照menu的選項處理，圓點應該要先fade再出現，不是位移」；
-    // chrome.css .dot-swap：位置晚 --dur-fade 才換）。輪播那顆自己的 click 在 slideshow.js
-    const sw = t.closest('.motion-btn, .slide-toggle');
+    // 動畫鈕按了＝icon 換了、hover 的圓點位置也換：先淡出、在新的位置淡進來（user 2026-12-23：「比照menu的選項處理，圓點應該要先fade再出現，不是位移」；
+    // chrome.css .dot-swap：位置晚 --dur-fade 才換）
+    const sw = t.closest('.motion-btn');
     if (sw) { sw.classList.add('dot-swap'); clearTimeout(swaps.get(sw)); swaps.set(sw, setTimeout(() => sw.classList.remove('dot-swap'), DUR.fade * 1000 + 50)); }   // ＋50：位置那個 transition 從下一次算樣式才起算，晚一點拿掉＝不會在舊位置先亮一幀
     if (t.closest('.motion-btn')) { setMotionOff(!motionOff()); return; }
     const play = t.closest('.play-btn');

@@ -6,7 +6,8 @@
  * 最後一張後面接回第一張（環狀）。張數不夠「框寬＋一張」那麼長＝複製幾份接在後面（aria-hidden、不能 Tab），不然繞回來時會空一段。
  * 點一張（兩側糊掉的那段裡的＝下一張／上一張）＝滑到框的正中，接著再走；鍵盤 Tab 到一張也是。
  * 滑鼠在上面照走（user 2026-11-26：「hover marquee中的圖片不需要停止」）；鍵盤聚焦在裡面＝慢慢停下來、離開再慢慢走起來；減少動態＝不走、點了直接跳到正中。只有一張＝不走、在正中。
- * 每個輪播一顆自己的播放／暫停鈕（.slide-toggle，user 2026-12-23；DOM 在照片前面＝第一個焦點、畫在框裡正中貼底）；全站那顆暫停鈕（reduce-motion.js）按了＝全部跟著停／走。
+ * 播放／暫停＝全站那顆暫停鈕（reduce-motion.js）：按了每個輪播都跟著停／走。輪播自己沒有鈕
+ * （2026-12-23 做過每個輪播一顆 .slide-toggle，同一天 user 拿掉：「去掉那個btn好了，賭一下」）。
  * 位置每幀照「走了多遠」算（transform），不靠 CSS 過場：照片都在一條軌道（.slide-track）裡，每一幀只移軌道，照片自己的位置只在繞到另一頭時才改（place）。
  * 只有真的在畫面裡的輪播在跑。
  * 框的左右兩側＝淡出＋模糊（樣子全在 page.css「輪播兩側的淡出＋模糊」，跟相簿、作品頁放映共用）：這裡只插 .slide-blur 的那一層、把照片和它包進 .slide-strip。
@@ -57,17 +58,6 @@ export function initSlideshow() {
     track.append(...slides);
     strip.append(track, blur);
     root.append(strip);
-    // 這個輪播自己的播放／暫停（user 2026-12-23；moda 人工檢測 2.2.2：輪播要有播放／暫停鍵、是進這個輪播的第一個焦點、一直看得到）：
-    // 放在照片前面＝鍵盤先到它；只停／走這一個。全站那顆（.motion-btn，reduce-motion.js）一按＝每個輪播都跟著它，之後還是可以各自再按。
-    // 兩張以上才會走＝才有這顆。樣子 page.css .slide-toggle
-    let paused = motionOff();
-    const toggle = document.createElement('button');
-    toggle.type = 'button'; toggle.className = 'slide-toggle';
-    // .fs-blur＝背後的毛玻璃（這顆疊在照片上；page.css）
-    toggle.innerHTML = `<span class="fs-blur" aria-hidden="true">${[0, 1, 2, 3, 4, 5].map(i => `<i style="--i:${i}"></i>`).join('')}</span><span class="icon icon-pause" aria-hidden="true"></span><span class="icon icon-play" aria-hidden="true"></span>`;
-    const showPaused = () => { toggle.classList.toggle('is-paused', paused); setLabel(toggle, paused ? '播放輪播' : '暫停輪播', paused ? 'Play slideshow' : 'Pause slideshow'); };
-    showPaused();
-    if (n > 1) root.prepend(toggle);
     // 報讀名稱＝圖的 alt（那一段／小節的標題，cms-pages.js imgAttrs）＋第幾張
     slides.forEach((s, i) => { const a = s.querySelector('img')?.dataset; setLabel(s, `${a?.zhAlt ? `${a.zhAlt} ` : ''}第 ${i + 1} 張圖片`, `${a?.enAlt ? `${a.enAlt} ` : ''}Image ${i + 1}`); });
     const items = [...slides];   // 原本那幾張＋複製的
@@ -129,7 +119,7 @@ export function initSlideshow() {
         o = glide.from + (glide.to - glide.from) * ease(t);
         if (t === 1) glide = null;
       } else {
-        const goal = focus || paused ? 0 : SPEED;   // paused 一開始＝全站的（沒按過＝跟系統的減少動態）
+        const goal = focus || motionOff() ? 0 : SPEED;   // 全站那顆暫停鈕停著（沒按過＝跟系統的減少動態）＝不走
         v += (goal - v) * Math.min(1, dt * BRAKE);
         if (!goal && Math.abs(v) < 0.05) { v = 0; return; }   // 停住了＝不用每幀重排、也不排下一幀（abs：停著時手指往回甩＝v 是負的，也要慢慢停）
         o += v * dt;
@@ -154,15 +144,13 @@ export function initSlideshow() {
     io.observe(root);
     // 視窗寬變了＝欄寬變、框高跟每張的寬重算。不用 ResizeObserver 盯框：layout 會改框的高，在它的回呼裡改自己的大小＝「ResizeObserver loop」
     window.addEventListener('resize', layout);
-    const onMotion = () => { paused = motionOff(); showPaused(); run(); };   // 全站那顆按了＝跟著它
+    const onMotion = () => run();   // 全站那顆按了＝跟著它（停著的迴圈要叫醒才會再走）
     document.addEventListener('scaid:motion', onMotion);
-    toggle.addEventListener('click', () => { paused = !paused; showPaused(); run(); });
     registerPageCleanup(() => { cancelAnimationFrame(raf); near.disconnect(); io.disconnect(); window.removeEventListener('resize', layout); document.removeEventListener('scaid:motion', onMotion); });
     slides.forEach(s => s.querySelector('img')?.addEventListener('load', layout));   // 圖載好＝照它真的比例重排
     // 鍵盤聚焦才算（滑鼠點了按鈕也會聚焦，算進去的話點完移開還是停著）；Tab 到的那張滑到正中。
-    // 聚焦在播放／暫停鈕上不算：不然鍵盤按了「播放」、焦點還在鈕上＝照樣停著，像是按了沒用
     root.addEventListener('focusin', e => {
-      focus = e.target instanceof Element && e.target !== toggle && e.target.matches(':focus-visible');
+      focus = e.target instanceof Element && e.target.matches(':focus-visible');
       if (focus) center(items.indexOf(/** @type {HTMLButtonElement} */ (e.target)));
     });
     root.addEventListener('focusout', () => { focus = false; run(); });

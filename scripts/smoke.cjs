@@ -2424,26 +2424,23 @@ const menuGo = async (page, href) => { await openMenu(page); await page.waitForT
     await p.close();
   }
 
-  // ── 全站動畫的播放／暫停（user 2026-12-23；moda 無障礙人工檢測 2.2.2。reduce-motion.js motionOff／setMotionOff、header.html .motion-btn、
-  //    slideshow.js 每個輪播自己的 .slide-toggle）：演真的 logo、真的 object ──
+  // ── 全站動畫的播放／暫停（user 2026-12-23；moda 無障礙人工檢測 2.2.2。reduce-motion.js motionOff／setMotionOff、header.html .motion-btn；
+  //    輪播自己沒有鈕——做過 .slide-toggle、同一天 user 拿掉：「去掉那個btn好了，賭一下」）：演真的 logo、真的 object ──
   {
     const a = await browser.newPage({ viewport: { width: 1280, height: 800 } });
     await watch(a, { logo: true });
     await a.goto(base + '/pages/about.html');
-    await a.waitForSelector('.slideshow[data-ready] > .slide-toggle');
+    await a.waitForSelector('.slideshow[data-ready] .slide-track');
     await a.waitForFunction(() => !document.documentElement.classList.contains('is-intro'), null, { timeout: 12000 }).catch(() => {});
-    const st = () => a.evaluate(() => { const h = document.documentElement, show = /** @type {HTMLElement} */ (document.querySelector('.slideshow')), tg = /** @type {HTMLElement} */ (show.querySelector('.slide-toggle'));
+    const st = () => a.evaluate(() => { const h = document.documentElement, show = /** @type {HTMLElement} */ (document.querySelector('.slideshow'));
       return { off: h.classList.contains('motion-off'), track: /** @type {HTMLElement} */ (show.querySelector('.slide-track')).style.transform,
         rect: getComputedStyle(/** @type {Element} */ (document.querySelector('.menu-btn .bar-rect')), '::before').animationPlayState,
         obj: /** @type {HTMLCanvasElement} */ (document.querySelector('.object-canvas')).toDataURL().slice(-300),
         name: [...document.querySelectorAll('.motion-btn .sr-only')].filter(e => getComputedStyle(e).display !== 'none').map(e => e.textContent?.trim()).join('|'),
-        tg: tg.getAttribute('aria-label'), saved: localStorage.getItem('scaid:motion') }; });
-    const order = await a.evaluate(() => { const f = [...document.querySelectorAll('a[href], button')], show = /** @type {Element} */ (document.querySelector('.slideshow')), tg = /** @type {Element} */ (show.querySelector('.slide-toggle')).getBoundingClientRect();
-      const sb = show.getBoundingClientRect();   // 輪播的鈕在框裡的左下角、左邊和底各留一點（user 2026-12-23：「我想要這個pause btn在box的左下角」）
-      return { page: f.slice(0, 3).map(e => e.className.split(' ')[0]).join(','), show: show.querySelector('button')?.className,
-        inside: tg.height > 0 && tg.top > sb.top && tg.left - sb.left > 2 && tg.left - sb.left < 20 && sb.bottom - tg.bottom > 2 && sb.bottom - tg.bottom < 20 }; });
-    assert(order.page === 'skip-link,region-mark,motion-btn' && order.show === 'slide-toggle' && order.inside,
-      `動畫暫停：全站那顆排在「跳到主要內容」、上方定位點後面第一個；輪播自己那顆是輪播裡第一個可以聚焦的、一直看得到、在框裡的左下角（${JSON.stringify(order)}）`);
+        saved: localStorage.getItem('scaid:motion') }; });
+    const order = await a.evaluate(() => ({ page: [...document.querySelectorAll('a[href], button')].slice(0, 3).map(e => e.className.split(' ')[0]).join(','), own: document.querySelectorAll('.slideshow .slide-toggle').length }));
+    assert(order.page === 'skip-link,region-mark,motion-btn' && order.own === 0,
+      `動畫暫停：全站那顆排在「跳到主要內容」、上方定位點後面第一個；輪播沒有自己的鈕（${JSON.stringify(order)}）`);
     const mb = await rect(a, '.motion-btn'), mn = await rect(a, '.menu-btn .bar-rect');
     assert(Math.abs(mb.top + mb.height / 2 - mn.top - mn.height / 2) < 1 && Math.abs(1280 - mb.right - 60) < 1, `動畫暫停：桌面在底列那條線的右下角（中線 ${mb.top + mb.height / 2} vs ${mn.top + mn.height / 2}、右緣 ${mb.right}）`);
     // 定位點（:::；user 2026-12-23，moda 人工檢測 2.4.5／2.4.7；header.html .region-mark）：上 U、下 Z、中 C，平常看不到、聚焦才出現；
@@ -2458,21 +2455,17 @@ const menuGo = async (page, href) => { await openMenu(page); await page.waitForT
         '網站導覽頁：快速鍵說明裡有三個定位點的名字（中英）、三組快速鍵、各瀏覽器的按法'); }
     await a.$eval('.slideshow', el => el.scrollIntoView({ block: 'center' })); await a.waitForTimeout(1200);
     const p0 = await st(); await a.waitForTimeout(500); const p1 = await st();
-    assert(!p0.off && p0.track !== p1.track && p0.obj !== p1.obj && p0.rect === 'running' && p0.name === '暫停動畫' && p0.tg === '暫停輪播', `動畫暫停：沒按之前都在動（${JSON.stringify({ ...p0, obj: 0, track: p0.track !== p1.track })}）`);
+    assert(!p0.off && p0.track !== p1.track && p0.obj !== p1.obj && p0.rect === 'running' && p0.name === '暫停動畫', `動畫暫停：沒按之前都在動（${JSON.stringify({ ...p0, obj: 0, track: p0.track !== p1.track })}）`);
     await a.click('.motion-btn'); await a.waitForTimeout(2200);   // 輪播是慢慢煞的（BRAKE）
     const s0 = await st(); await a.waitForTimeout(600); const s1 = await st();
-    assert(s0.off && s0.track === s1.track && s0.obj === s1.obj && s0.rect === 'paused' && s0.name === '播放動畫' && s0.tg === '播放輪播' && s0.saved === 'off',
+    assert(s0.off && s0.track === s1.track && s0.obj === s1.obj && s0.rect === 'paused' && s0.name === '播放動畫' && s0.saved === 'off',
       `動畫暫停：按了＝輪播、3D、menu 鈕的直條都停，名字換成播放，記在 localStorage（${JSON.stringify({ ...s0, obj: s0.obj === s1.obj, track: s0.track === s1.track })}）`);
-    await a.reload(); await a.waitForSelector('.slideshow[data-ready] > .slide-toggle');
+    await a.reload(); await a.waitForSelector('.slideshow[data-ready] .slide-track');
     assert((await st()).off, '動畫暫停：重新整理還是停著');
     await a.waitForFunction(() => !document.documentElement.classList.contains('is-intro'), null, { timeout: 12000 }).catch(() => {});
     await a.click('.motion-btn'); await a.$eval('.slideshow', el => el.scrollIntoView({ block: 'center' })); await a.waitForTimeout(1500);
     const r0 = await st(); await a.waitForTimeout(500); const r1 = await st();
     assert(!r0.off && r0.track !== r1.track && r0.rect === 'running' && r0.saved === 'on', `動畫暫停：再按＝接著動（${JSON.stringify({ ...r0, obj: 0, track: r0.track !== r1.track })}）`);
-    // 輪播自己那顆：只停這一個
-    await a.click('.slideshow .slide-toggle'); await a.mouse.move(640, 60); await a.waitForTimeout(2200);
-    const t0 = await st(); await a.waitForTimeout(500); const t1 = await st();
-    assert(!t0.off && t0.track === t1.track && t0.tg === '播放輪播' && t0.rect === 'running', `動畫暫停：輪播自己那顆只停那一個輪播（${JSON.stringify({ ...t0, obj: 0, track: t0.track === t1.track })}）`);
     await a.close();
   }
 

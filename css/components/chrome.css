@@ -830,7 +830,7 @@
      所以從鈕的中線往下半個骨牌高（返回鈕有 padding 也對）；現／隱＝只淡、不糊（user 2026-11-25；原本網站 fade＝淡＋糊）（同 menu 鈕骨牌中央的圓點）。鍵盤聚焦同 hover、觸控不出（點完 :hover 會黏著）。
      深色模式鈕也在這裡（user 2026-11-25：「hover mode btn，要在底部加上圓點」），icon 的黑白對調照舊（上面 .theme-btn；它的 position: relative 在 .nav-link 那條）。**詳細頁的返回鈕也不出**（user 2026-11-25：「返回 icon 的 hover 不需要有底部的圓點」；同一天稍早有）＝hover 沒有變化 */
   :is(.figure-ctrl button, .bar-works button, .play-btn, .footer-social a) { position: relative; }   /* .news-btn 本來就是 fixed（上面） */
-  :is(.figure-ctrl button, .bar-works button, .play-btn, .news-btn, .footer-social a, .theme-btn, .motion-btn, .slide-toggle)::after {
+  :is(.figure-ctrl button, .bar-works button, .play-btn, .news-btn, .footer-social a, .theme-btn, .motion-btn)::after {
     content: '';
     position: absolute;
     left: 50%;
@@ -859,16 +859,13 @@
     .site-chrome .motion-btn::after { left: auto; right: calc(100% - var(--block-h) * (45 - 27.551) / 140 + var(--spacing-xs)); margin-left: 0; top: calc(100% - var(--block-h) / 2); margin-top: calc(var(--dot-size) / -2); }
     html.motion-off .motion-btn::after { left: auto; right: calc(100% + var(--spacing-xs)); }
   }
-  /* 輪播自己那顆貼著框底＝圓點在 icon 右邊（同底列的 play：下面沒有位置）：隔 xs、對在 icon 的正中；兩張靠左疊著（在框的左下角）＝照看得到那張的寬算 */
-  .slideshow .slide-toggle::after { left: calc(var(--block-h) * 27.551 / 70 + var(--spacing-xs)); margin-left: 0; top: 50%; margin-top: calc(var(--dot-size) / -2); }
-  .slideshow .slide-toggle.is-paused::after { left: calc(100% + var(--spacing-xs)); }
-  /* 這兩顆按了＝pause、play 換、圓點的位置跟著換：比照選單的選項（換語言時圓點先淡出、照新的字淡進來；user 2026-12-23：「這個play pause在hover的時候，
+  /* 這顆按了＝pause、play 換、圓點的位置跟著換：比照選單的選項（換語言時圓點先淡出、照新的字淡進來；user 2026-12-23：「這個play pause在hover的時候，
      比照menu的選項處理，圓點應該要先fade再出現，不是位移」）＝位置晚一段 --dur-fade 才換（0 秒的 transition＋delay），那段 .dot-swap 強制透明
      （chrome.js 按下去掛、--dur-fade 後拿掉＝在新的位置淡進來）。!important：要蓋過上面 hover／聚焦那兩條（選擇器很重） */
-  .site-chrome .motion-btn::after, .slideshow .slide-toggle::after { transition: opacity var(--dur-fade) var(--ease-standard), left 0s linear var(--dur-fade), right 0s linear var(--dur-fade); }
-  :is(.motion-btn, .slide-toggle).dot-swap::after { opacity: 0 !important; }
-  @media (hover: hover) { :is(.figure-ctrl button:not(:disabled), .bar-works button, .play-btn, .news-btn, .footer-social a, .theme-btn, .motion-btn, .slide-toggle):hover::after { opacity: 1; } }
-  html:not(.input-touch) :is(.figure-ctrl button, .bar-works button, .play-btn, .news-btn, .footer-social a, .theme-btn, .motion-btn, .slide-toggle):focus-visible::after { opacity: 1; }
+  .site-chrome .motion-btn::after { transition: opacity var(--dur-fade) var(--ease-standard), left 0s linear var(--dur-fade), right 0s linear var(--dur-fade); }
+  .motion-btn.dot-swap::after { opacity: 0 !important; }
+  @media (hover: hover) { :is(.figure-ctrl button:not(:disabled), .bar-works button, .play-btn, .news-btn, .footer-social a, .theme-btn, .motion-btn):hover::after { opacity: 1; } }
+  html:not(.input-touch) :is(.figure-ctrl button, .bar-works button, .play-btn, .news-btn, .footer-social a, .theme-btn, .motion-btn):focus-visible::after { opacity: 1; }
   /* 上一個／下一個＝淡出 → 換 → 淡入（每一頁的 lightbox，user 2026-11-25：「lightbox 換圖的轉場用 fade 的吧」；11-24 只有作品頁；chrome.js stepFigure 掛 .is-swapping）。
      淡的是內容、正中的播放鈕、右邊那組（影片↔圖片時它會出現／不見；淡的是鈕自己，同 .is-idle 那條：掛在 .figure-media 上毛玻璃會糊不到影片）；‹ X › 不動 */
   .figure-dialog-body { transition: var(--transition-fade); }
