@@ -1,6 +1,25 @@
 <header class="site-chrome">
-  <!-- 無障礙：鍵盤 Tab 第一站，跳過導航直達主內容（#page-content 跨 SPA 換頁恆在） -->
-  <a href="#page-content" class="skip-link" data-label="common.skip" data-en="Skip to main content">跳到主要內容</a>
+  <!-- 無障礙：鍵盤 Tab 第一站，跳過導航直達主內容＝焦點落在中央的定位點（#AC，殼的最後面＝<main> 的正前面；落點看得到焦點，moda 2.4.7） -->
+  <a href="#AC" class="skip-link" data-label="common.skip" data-en="Skip to main content">跳到主要內容</a>
+  <!-- 定位點（導盲磚 :::；user 2026-12-23，moda 人工檢測 2.4.5）：上方 Alt+U（這裡）、下方 Alt+Z（底列前面）、中央 Alt+C（殼的最後面）。
+       平常看不到、鍵盤聚焦才出現（user：「是鍵盤聚焦才出現好了」；typography.css .region-mark）。title＝網站導覽頁（sitemap.html）的說明裡那三個區塊的名字、
+       要一字不差（檢測要求一致）＝同一筆後台介面文字 sitemap.area.*（data-label-title，ui-labels.js；改一處兩邊一起換，user 2026-12-23）；
+       這裡寫的 title／data-en-title＝後台還沒回、連不上時的字（lang.js 照語言換）。點了／按快速鍵＝焦點移到它（chrome.js，不改網址的 #） -->
+  <a href="#AU" id="AU" class="region-mark" accesskey="U" title="上方功能區塊" data-en-title="Top area" data-label-title="sitemap.area.top">:::</a>
+
+  <!-- 全站動畫的播放／暫停（user 2026-12-23；moda 人工檢測 2.2.2）：無障礙 icon＋右邊一顆暫停或播放（間距＝icon 寬的一半）。
+       每一頁都在、不藏：桌面＝畫面右下角（底列那條線）、手機＝右下角右圖鈕的上面、改成上下排（無障礙在上；chrome.css .motion-btn）。
+       放在殼的最前面＝鍵盤第一站（跳到主要內容之後）。名字＝點了會做的事（同作品頁的排法鈕：另一個的字藏著），跟語言走；
+       狀態＝<html class="motion-off">（reduce-motion.js），點擊 chrome.js 接。.fs-blur＝手機、作品頁鈕後面的毛玻璃（會疊在內容上） -->
+  <button type="button" class="motion-btn">
+    <span class="fs-blur" aria-hidden="true"><i style="--i:0"></i><i style="--i:1"></i><i style="--i:2"></i><i style="--i:3"></i><i style="--i:4"></i><i style="--i:5"></i></span>
+    <span class="motion-face" aria-hidden="true">
+      <span class="motion-acc"><span class="icon icon-accessibility"></span><span class="icon icon-accessibility-2"></span></span>
+      <span class="motion-state"><span class="icon icon-pause"></span><span class="icon icon-play"></span></span>
+    </span>
+    <span data-label="bar.motion.pause" class="sr-only" data-en="Pause animations">暫停動畫</span>
+    <span data-label="bar.motion.play" class="sr-only" data-en="Play animations">播放動畫</span>
+  </button>
 
   <!-- Logo（全站固定、頂到最頂、置中；首頁未展開時 home.css 放到畫面正中央、transition 位移）。
        兩個骨牌（.logo-block）夾一段 stroke 區，照分鏡動（user 2026-11-22；js/modules/ui/logo.js）。stroke 區有三種內容：
@@ -65,6 +84,7 @@
 
   <!-- 底列（全站固定、貼底）：左 menu／intro，中 最新動態＋（畫面正中），右 右圖的開關（PC 以外；user 2026-11-23。原本空著＝footer 鈕 2026-11-21 搬進選單＝聯絡頁）。
        矩形鈕 hover／鍵盤聚焦才在旁邊多出名字（跟語言走；平常視覺隱藏但仍是報讀名稱，所以不另掛 aria-label）；menu 鈕打開時矩形中央白圓點。行為 js/modules/ui/chrome.js -->
+  <a href="#AZ" id="AZ" class="region-mark" accesskey="Z" title="下方功能區塊" data-en-title="Bottom area" data-label-title="sitemap.area.bottom">:::</a>
   <div class="site-bar">
     <div class="bar-left">
       <!-- 404 的左下角＝語言鈕、不放 menu（user 2026-11-24：「左下角加一個語言切換的 btn 就好，不需要整個 menu」）：平常藏著、只有 404 出現（chrome.css）；
@@ -154,4 +174,6 @@
     <button type="button" class="bar-btn figure-obj-close" aria-label="關閉" data-en-label="Close"><span class="bar-rect"></span></button>
     </div>
   </dialog>
+  <!-- 中央的定位點：放殼的最後面＝DOM 上緊接著 <main>（<main> 換頁時整個換掉、放不了東西），下一個 Tab 就進內容；「跳到主要內容」也跳到這裡 -->
+  <a href="#AC" id="AC" class="region-mark" accesskey="C" title="中央內容區塊" data-en-title="Main content area" data-label-title="sitemap.area.main">:::</a>
 </header>

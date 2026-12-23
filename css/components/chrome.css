@@ -208,8 +208,9 @@
     left: calc(var(--u) * var(--x, 0));
     top: calc(var(--u) * var(--logo-stroke-vb-h) / 2);
     /* 一個單位＝1rem/16（預設＝1px）、不寫 px：Freego CS2140401C（AA）字級要用相對單位（minify 會把 calc(…px) 算成 px）。
-       --s 用同一個單位除回去＝瀏覽器預設字級不是 16 的人，畫出來的大小照舊只看 --u；下面兩個 margin 跟著用 em */
-    --s: tan(atan2(var(--u), 0.0625rem));
+       --s＝--u 是幾個這種單位（純數字）＝瀏覽器預設字級不是 16 的人，畫出來的大小照舊只看 --u；下面兩個 margin 跟著用 em。
+       --s 由 logo.js 量 logo 的寬算好寫在 .site-logo 上（user 2026-12-23：「ipad上點擊ASCII的時候，logo reveal的文字會超大」）：原本這裡用
+       tan(atan2(var(--u), 0.0625rem)) 在 CSS 裡把長度換成數字，iPad 的 Safari 算不出來（--u 混了 vw、vh、rem）＝整條 transform 失效、字照 31px 畫＝約兩倍大 */
     transform-origin: 0 0;
     transform: scale(var(--s)) translateY(-50%);
     font-size: calc(33.28rem / 1.07 / 16);
@@ -510,6 +511,49 @@
   html.news-open:not(.menu-open, .page-leaving) body[data-page="index"] .news-btn .fs-blur > i { opacity: 1; transition-delay: var(--news-wait); }
   html.news-open:not(.menu-open, .page-leaving) body[data-page="index"] .news-btn .fs-blur::after { opacity: 0.6; transition-delay: var(--news-wait); }
 
+  /* ── 全站動畫的播放／暫停（user 2026-12-23；moda 人工檢測 2.2.2：會自己動的東西要有暫停鍵。header.html .motion-btn、狀態＝html.motion-off，reduce-motion.js）：
+     無障礙 icon＋右邊一顆暫停（在播）或播放（停著），間距＝icon 寬的一半（user：「在它的右邊加上pause或play，這個gap就是這個icon的一半寬度」）。
+     每一頁都在、選單開著也在、點得到；桌面＝畫面右下角、底列那一排（那一排高＝骨牌高＝這顆的高，同 .news-btn），手機＝右下角右圖鈕的上面隔 sm（user：「手機的這個就是在ASCII的btn上面」）。
+     自己一層、不在底列裡（同 .news-btn）：首頁展開 news 時底列降到清單底下，這顆要留在上面。z 61＝底列（60）上面：桌面它落在底列那個滿版的框裡，在底下會點不到。
+     暫停、播放兩張疊在同一格、靠左（格寬＝寬的那張 play）＝換的時候無障礙 icon 不動、間距不變；換＝網站的 fade（同作品頁的排法鈕）。
+     名字＝點了會做的事，另一個藏著（display none＝不算進報讀名稱）。
+     淡、糊都掛在 .motion-face（包兩顆 icon 的那層）：掛在鈕上＝鈕變 backdrop root、背後的毛玻璃糊不到底下；掛在 icon 上＝mask 畫的、看不出糊（同 .news-btn） ── */
+  .motion-btn { position: fixed; z-index: 61; right: var(--container-padding); bottom: var(--bar-pad); color: var(--theme-fg); -webkit-tap-highlight-color: transparent; }
+  /* 手機：底＝選單裡深色模式鈕的底（user 2026-12-23：「手機版的無障btn，幫我對齊截圖中，mode btn的那個位置」；原本右圖鈕上面隔 sm）＝.site-menu 的 padding-bottom
+     同一條算式＝離右圖鈕 xl、跟左邊深色模式鈕到 menu 鈕一樣；上下排的下面那張（pause／play）跟深色模式鈕同一條線。算式改了兩邊一起改 */
+  @media screen(phone) { .motion-btn { bottom: calc(var(--bar-pad) + (max(var(--font-size-md) * var(--line-height-md), var(--block-h)) + var(--block-h)) / 2 + var(--spacing-xl)); } }
+  .motion-face { display: flex; align-items: center; gap: calc(var(--block-h) * 45 / 140); font-size: var(--block-h); transition: var(--transition-fade); }
+  .motion-state { display: grid; justify-items: start; }
+  .motion-state .icon { grid-area: 1 / 1; transition: var(--transition-fade); }
+  /* 手機（phone＝直式＋橫向）＝上下排：無障礙在上、暫停／播放在下（user 2026-12-23：「手機上的這個無障礙，我想要改成上下排列，無障礙在上，play pause在下」）。
+     間距照舊；兩張置中＝跟無障礙、下面的右圖鈕同一條中線（三個一樣寬：45、play 45，pause 窄） */
+  @media screen(phone) { .motion-face { flex-direction: column; } .motion-state { justify-items: center; } }
+  html:not(.motion-off) .motion-state .icon-play, html.motion-off .motion-state .icon-pause { opacity: 0; filter: blur(var(--blur)); }
+  /* hover／鍵盤聚焦＝無障礙那張淡成反色版（accessibility-2：實心、人形挖空；user 2026-12-23：「hover 無障礙btn的時候，用後臺icon-2的那個，反色處理」）。
+     兩張疊在同一格；只淡、不糊＝同深色模式鈕 hover 的 day／night（「hover它們時的轉換用fade處理即可」）。觸控不換（點完 :hover 會黏著） */
+  .motion-acc { display: grid; }
+  .motion-acc .icon { grid-area: 1 / 1; transition: opacity var(--dur-fade) var(--ease-standard); }
+  .motion-acc .icon-accessibility-2 { opacity: 0; }
+  @media (hover: hover) { .motion-btn:hover .icon-accessibility-2 { opacity: 1; } .motion-btn:hover .icon-accessibility { opacity: 0; } }
+  html:not(.input-touch) .motion-btn:focus-visible .icon-accessibility-2 { opacity: 1; }
+  html:not(.input-touch) .motion-btn:focus-visible .icon-accessibility { opacity: 0; }
+  html:not(.motion-off) .motion-btn [data-label="bar.motion.play"], html.motion-off .motion-btn [data-label="bar.motion.pause"] { display: none; }
+  /* 進場（logo 演完才出，同底列）；放大 dialog 開著＝同底列左邊那組：模糊＋疊白（這時本來就點不到） */
+  html.is-intro:not([data-logo-still]) .motion-btn { pointer-events: none; }
+  html.is-intro:not([data-logo-still]) .motion-face { opacity: 0; filter: blur(var(--blur)); }
+  html:has(#figure-dialog[open]:not(.is-closing)) .motion-face { filter: blur(var(--blur)); opacity: 0.4; }
+  /* 觸控的可點範圍撐到 44 以上（同 .bar-btn::before；畫面不變）。手機上跟下面右圖鈕撐大的範圍在中間疊到的那 8px＝這顆在上面（z 61）、右圖鈕看得到的那一塊不受影響 */
+  @media (pointer: coarse) { .motion-btn::before { content: ''; position: absolute; inset: min(-0.5rem, (var(--block-h) - 2.75rem) / 2) -0.5rem; } }
+  /* 手機上下排＝鈕只有一個 icon 寬（390 寬約 20px）＝左右也撐到 44 */
+  @media screen(phone) { .motion-btn::before { inset-inline: min(-0.5rem, (var(--block-h) * 45 / 70 - 2.75rem) / 2); } }
+  /* 背後的毛玻璃（.fs-blur，下面作品頁那塊）：直式手機一直有——原本左右排時這顆比內文右邊讓出來的那一欄（--rail-w）寬、左邊約 10px 疊在內文的右緣上
+     （2026-12-23 手機改上下排之後不疊了：390 寬離內文 19px、320 寬 14px；毛玻璃先留著）；
+     外擴只有 sm＝不蓋到下面的右圖鈕。作品頁（作品會捲到它底下）每種版型都有，寫在下面那條。選單、放大 dialog 開著（後面已經糊了）、進場＝收掉 */
+  @media screen(upright) {
+    .motion-btn .fs-blur { --f: var(--spacing-sm); --w: calc(var(--f) * 1.5); display: block; position: absolute; inset: calc(-1 * var(--f)); z-index: -1; pointer-events: none; }
+    .motion-btn .fs-blur::after { opacity: 0.6; }
+  }
+
   /* ── 內頁右圖在 PC 以外（手機、iPad；user 2026-11-13 手機稿、2026-11-23 起 iPad 也是）＝底列右下角那顆鈕（底列第三欄、右緣對齊內距；2026-11-25 搬到右緣中線過、同一天搬回來；
      長得跟 menu 鈕一樣＝骨牌，hover／鍵盤聚焦中央圓點，名字不出；user 2026-11-23，原本是畫面右緣中線上幾根 stroke 圍成的圓）。
      點了開 .figure-dialog 放大（PC 的右圖在 main 裡，page.css .page-figure；HTML 掛 pc:hidden）；有右圖那一格的頁 chrome.js syncFigure 才標 .has-figure。
@@ -698,9 +742,17 @@
   /* 作品頁底列的鈕（menu、放映／總覽）也是這塊（user 2026-11-24：免得直接疊在作品上）；選單開著＝內容已經糊＋疊白，收掉。
      首頁展開動態的那顆（.news-btn，user 2026-11-25）也是：平常跟著鈕 visibility hidden、每一層的 opacity 在上面 .news-btn 那段 */
   :is(.figure-stage:fullscreen, body[data-page="works"] .site-bar, .news-btn) .fs-blur { --f: var(--spacing-lg); --w: calc(var(--f) * 1.5); display: block; position: absolute; inset: calc(-1 * var(--f)); z-index: -1; pointer-events: none; }
+  /* 全站動畫的播放／暫停鈕（.motion-btn）在作品頁也是；直式手機那條在上面 .motion-btn 那段、寫在這條後面的 media 裡＝蓋過這裡的 --f */
+  @media screen(md) {
+    body[data-page="works"] .motion-btn .fs-blur { --f: var(--spacing-lg); --w: calc(var(--f) * 1.5); display: block; position: absolute; inset: calc(-1 * var(--f)); z-index: -1; pointer-events: none; }
+    body[data-page="works"] .motion-btn .fs-blur::after { opacity: 0.6; }
+    html.logo-moving body[data-page="works"] .motion-btn .fs-blur { display: none; }
+  }
   .fs-blur > i, .fs-blur::after { transition: opacity var(--dur-fade) var(--ease-standard); }
   :is(.figure-stage:fullscreen, body[data-page="works"] .site-bar) .fs-blur::after { opacity: 0.6; }
   html.menu-open .site-bar .fs-blur > i, html.menu-open .site-bar .fs-blur::after { opacity: 0; }
+  html:is(.menu-open, .is-intro, :has(#figure-dialog[open]:not(.is-closing))) .motion-btn .fs-blur > i,
+  html:is(.menu-open, .is-intro, :has(#figure-dialog[open]:not(.is-closing))) .motion-btn .fs-blur::after { opacity: 0; }
   /* 首頁 → 作品頁：logo 上移那段先不出（router 掛 html.logo-moving），移完才出（同右圖、logo 移完才出場）——兩組 6 層的毛玻璃一出現就要算，
      背景又在變色＝每幀重算，logo 移到一半卡一下（user 2026-11-24：「transition 到白色的 logo 有點卡卡的」）。opacity 0 照樣要算＝display none */
   html.logo-moving body[data-page="works"] .site-bar .fs-blur { display: none; }   /* 只限進作品頁：離開作品頁 router 也掛 logo-moving（等右圖、logo 一起變），毛玻璃照常淡掉 */
@@ -778,7 +830,7 @@
      所以從鈕的中線往下半個骨牌高（返回鈕有 padding 也對）；現／隱＝只淡、不糊（user 2026-11-25；原本網站 fade＝淡＋糊）（同 menu 鈕骨牌中央的圓點）。鍵盤聚焦同 hover、觸控不出（點完 :hover 會黏著）。
      深色模式鈕也在這裡（user 2026-11-25：「hover mode btn，要在底部加上圓點」），icon 的黑白對調照舊（上面 .theme-btn；它的 position: relative 在 .nav-link 那條）。**詳細頁的返回鈕也不出**（user 2026-11-25：「返回 icon 的 hover 不需要有底部的圓點」；同一天稍早有）＝hover 沒有變化 */
   :is(.figure-ctrl button, .bar-works button, .play-btn, .footer-social a) { position: relative; }   /* .news-btn 本來就是 fixed（上面） */
-  :is(.figure-ctrl button, .bar-works button, .play-btn, .news-btn, .footer-social a, .theme-btn)::after {
+  :is(.figure-ctrl button, .bar-works button, .play-btn, .news-btn, .footer-social a, .theme-btn, .motion-btn, .slide-toggle)::after {
     content: '';
     position: absolute;
     left: 50%;
@@ -797,8 +849,26 @@
   /* 圓點對 icon 本身的寬、不是鈕的框（user 2026-11-26）：音量鈕三張疊在同一格、鈕＝最寬那張（silence）的寬、都靠左（上面 .media-mute）→
      half 比較窄，left 50% 會偏右約 2.6px；loud 跟 silence 只差 0.1px＝不用管。42.764 / 70＝icon.css .icon-half 的 --ar */
   .figure-dialog.is-half:not(.is-muted) .media-mute::after { left: calc(var(--block-h) * 42.764 / 70 / 2); }
-  @media (hover: hover) { :is(.figure-ctrl button:not(:disabled), .bar-works button, .play-btn, .news-btn, .footer-social a, .theme-btn):hover::after { opacity: 1; } }
-  html:not(.input-touch) :is(.figure-ctrl button, .bar-works button, .play-btn, .news-btn, .footer-social a, .theme-btn):focus-visible::after { opacity: 1; }
+  /* 全站動畫鈕：圓點在右邊那一張（pause／play）的正下方、不是整顆鈕的正中（user 2026-12-23：「圓點應該是加在pause的下面，不是它們的center」）。
+     那一張的左緣＝accessibility 的寬 45＋間距 22.5；pause 寬 27.551、play 寬 45（icon.css 的 --ar） */
+  .site-chrome .motion-btn::after { left: calc(var(--block-h) * (67.5 + 27.551 / 2) / 70); }   /* 兩個 class＝蓋得過上面那條 :is()（它算最重的那個選擇器） */
+  html.motion-off .motion-btn::after { left: calc(var(--block-h) * 90 / 70); }
+  /* 手機上下排：下面是右圖鈕（隔 sm，放不下 xs＋圓點）、右邊只剩內距＝圓點在暫停／播放的左邊、隔 xs、對在它的正中。
+     play 跟鈕一樣寬；pause 窄、置中＝左邊多空 (45 − 27.551) / 2 */
+  @media screen(phone) {
+    .site-chrome .motion-btn::after { left: auto; right: calc(100% - var(--block-h) * (45 - 27.551) / 140 + var(--spacing-xs)); margin-left: 0; top: calc(100% - var(--block-h) / 2); margin-top: calc(var(--dot-size) / -2); }
+    html.motion-off .motion-btn::after { left: auto; right: calc(100% + var(--spacing-xs)); }
+  }
+  /* 輪播自己那顆貼著框底＝圓點在 icon 右邊（同底列的 play：下面沒有位置）：隔 xs、對在 icon 的正中；兩張靠左疊著（在框的左下角）＝照看得到那張的寬算 */
+  .slideshow .slide-toggle::after { left: calc(var(--block-h) * 27.551 / 70 + var(--spacing-xs)); margin-left: 0; top: 50%; margin-top: calc(var(--dot-size) / -2); }
+  .slideshow .slide-toggle.is-paused::after { left: calc(100% + var(--spacing-xs)); }
+  /* 這兩顆按了＝pause、play 換、圓點的位置跟著換：比照選單的選項（換語言時圓點先淡出、照新的字淡進來；user 2026-12-23：「這個play pause在hover的時候，
+     比照menu的選項處理，圓點應該要先fade再出現，不是位移」）＝位置晚一段 --dur-fade 才換（0 秒的 transition＋delay），那段 .dot-swap 強制透明
+     （chrome.js 按下去掛、--dur-fade 後拿掉＝在新的位置淡進來）。!important：要蓋過上面 hover／聚焦那兩條（選擇器很重） */
+  .site-chrome .motion-btn::after, .slideshow .slide-toggle::after { transition: opacity var(--dur-fade) var(--ease-standard), left 0s linear var(--dur-fade), right 0s linear var(--dur-fade); }
+  :is(.motion-btn, .slide-toggle).dot-swap::after { opacity: 0 !important; }
+  @media (hover: hover) { :is(.figure-ctrl button:not(:disabled), .bar-works button, .play-btn, .news-btn, .footer-social a, .theme-btn, .motion-btn, .slide-toggle):hover::after { opacity: 1; } }
+  html:not(.input-touch) :is(.figure-ctrl button, .bar-works button, .play-btn, .news-btn, .footer-social a, .theme-btn, .motion-btn, .slide-toggle):focus-visible::after { opacity: 1; }
   /* 上一個／下一個＝淡出 → 換 → 淡入（每一頁的 lightbox，user 2026-11-25：「lightbox 換圖的轉場用 fade 的吧」；11-24 只有作品頁；chrome.js stepFigure 掛 .is-swapping）。
      淡的是內容、正中的播放鈕、右邊那組（影片↔圖片時它會出現／不見；淡的是鈕自己，同 .is-idle 那條：掛在 .figure-media 上毛玻璃會糊不到影片）；‹ X › 不動 */
   .figure-dialog-body { transition: var(--transition-fade); }

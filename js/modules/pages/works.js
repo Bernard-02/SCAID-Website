@@ -15,7 +15,7 @@ import { assetUrl, cmsGet, YT_API_KEY } from '../../config/api.js';
 import { escapeHtml as esc } from '../ui/escape-html.js';
 import { DUR } from '../ui/motion.js';
 import { registerPageCleanup } from '../ui/page-cleanup.js';
-import { prefersReducedMotion } from '../ui/reduce-motion.js';
+import { prefersReducedMotion, motionOff } from '../ui/reduce-motion.js';
 import { openFigure, youtubeFrame } from '../ui/chrome.js';
 import { getLang, setLabel } from '../ui/lang.js';
 
@@ -317,8 +317,9 @@ export function initWorks() {
   let timer = 0;
   function restart() {
     clearInterval(timer);
-    if (!prefersReducedMotion()) timer = window.setInterval(() => {
-      if (root.dataset.mode !== 'slideshow' || drag || list.querySelector('.work-frame, .work[data-pos="0"]:hover, :focus-visible')
+    // 全站動畫的暫停鈕停著（motionOff，reduce-motion.js；沒按過＝跟系統的減少動態）＝不自動換，每一下自己看＝再播就接著換
+    timer = window.setInterval(() => {
+      if (motionOff() || root.dataset.mode !== 'slideshow' || drag || list.querySelector('.work-frame, .work[data-pos="0"]:hover, :focus-visible')
         || document.documentElement.classList.contains('menu-open') || document.querySelector('dialog[open]')) return;
       go(1);
     }, AUTOPLAY_MS);

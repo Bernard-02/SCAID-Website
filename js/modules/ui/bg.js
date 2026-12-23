@@ -811,7 +811,8 @@ void main() {
   // 網站：進場（html.is-intro）也算——logo 演完、底列的 news 和 menu 鈕淡出來才開始畫筆刷（user 2026-12-02：「所有内容都load好之後，bg才會active（news、menu btn同時）」）；
   // 中空板一載入就在、照常游移（同一天：「原本設定的delay，應該是只有brush，中空板我想要一開始loading就存在」＝進場時畫面照畫，frame 結尾只看 dialog）
   const dialog = () => !!document.querySelector('#figure-dialog[open]');
-  const hold = () => document.documentElement.classList.contains('is-intro') || dialog();
+  // 網站：全站動畫的暫停鈕停著（html.motion-off，reduce-motion.js；user 2026-12-23）也算——moda 人工檢測：「滑鼠滑動時背景圖會有變化…請將此處動畫設定關閉」
+  const hold = () => document.documentElement.classList.contains('is-intro') || document.documentElement.classList.contains('motion-off') || dialog();
   // 停著的（frame 結尾：dialog 開著、全螢幕）關了／退出全螢幕再叫起來。close 不冒泡 → capture
   document.addEventListener('close', wake, true);
   document.addEventListener('fullscreenchange', wake);
@@ -878,6 +879,13 @@ void main() {
     if (clearing && !c) { S = null; pend.length = 0; drips.length = 0; press = null; forget(performance.now(), true); wipe(); wake(); }
     clearing = c;
   }).observe(root, { attributes: true, attributeFilter: ['class'] });
+  // 全站動畫的暫停鈕按下去（reduce-motion.js 發 scaid:motion）：畫布上還留著的光先淡掉、淡完清空＝借上面進出作品頁那一套（掛 bg-clearing、淡完拿掉）；
+  // 停著的時候不畫新的＝上面 hold。網站自己的介面，重搬引擎時要留著
+  document.addEventListener('scaid:motion', () => {
+    if (!root.classList.contains('motion-off')) return;
+    root.classList.add('bg-clearing');
+    setTimeout(() => root.classList.remove('bg-clearing'), 450);   // ＞ --dur-fade（0.4 秒）
+  });
   // ── 網站自己的（試驗場沒有）──
   // 畫布的框變了＝重配（fit：整張清空、光跡重來）。user 2026-12-01：LINE 的內建瀏覽器上下捲「這個頁面會突然關燈一下」——app 內建的瀏覽器，工具列跟著捲動收放＝
   // 整個網頁視窗一幀一幀變高變矮（Safari 不會：lvh 是固定的），每一幀都重配；ResizeObserver 又排在這一幀的 rAF 後面＝清空的畫布直接畫出去。

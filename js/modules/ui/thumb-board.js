@@ -25,7 +25,7 @@
  * 載不到（後台沒開 CORS）、開不了 WebGL＝不出板子、照常看原圖。
  * 2026-11-22～23 的版本（2D 畫布切直條、每條擠 1.5 倍寬、毛玻璃 1.5px）被這版取代；2026-11-23～27 整個關著（main.js DECOR）。
  */
-import { prefersReducedMotion } from './reduce-motion.js';
+import { prefersReducedMotion, motionOff } from './reduce-motion.js';
 import { DUR, IPAD, IPAD_MS } from './motion.js';
 import { CMS_ASSETS_BASE } from '../../config/api.js';
 
@@ -168,6 +168,7 @@ const boards = new WeakMap();
 /** 捲進畫面裡的（要畫的） @type {Set<Board>} */
 const shown = new Set();
 let raf = 0, drewAt = 0;
+let skew = 0, frozen = -1, started = false;   // 全站動畫暫停（frame）：停著的那幾段總共多久、這次從什麼時候停的（-1＝沒停）、畫過第一幀了沒
 // 位置（placeOf：畫布擺哪、多大、cover 的圖取哪一塊、板條照多寬算）量一次記在 board.place，版面變了才重量（2026-12-02；原本每一張每一幀量一次＝
 // 每幀強制重算樣式：師資頁量到每秒 500 多次 getBoundingClientRect、100 多次 getComputedStyle）。畫布是掛在列裡的＝捲動不會讓它跑掉。
 // 版面變了＝縮圖或那一列的大小變了（視窗寬、斷點、換語言字的行數變、字體載進來；ResizeObserver）、圖載好了（比例、cover 取哪一塊才知道）、捲進畫面的那一下、視窗 resize
@@ -232,12 +233,17 @@ function frame(ts) {
   raf = 0;
   if (IPAD.matches && ts - drewAt < IPAD_MS) { raf = requestAnimationFrame(frame); return; }   // iPad 一秒最多畫 30 張（motion.js IPAD）
   drewAt = ts;
-  const still = prefersReducedMotion(), t = still ? 0 : ts / 1000;   // 減少動態＝停住不流
+  // 全站動畫暫停（motionOff；沒按過＝跟系統的減少動態）＝停在當下不流、再播從停的地方接著流：時鐘扣掉停著的那幾段（skew）。一進來就停著＝停在 0
+  const still = motionOff();
+  if (still && frozen < 0) frozen = started ? ts : 0;
+  if (!still && frozen >= 0) { skew += ts - frozen; frozen = -1; }
+  started = true;
+  const t = ((still ? frozen : ts) - skew) / 1000;
   for (const b of shown) if (!b.canvas.isConnected) shown.delete(b);
   for (const b of shown) b.place ??= placeOf(b);   // 版面變過的才量（stale）；先全部量完再一起寫（量一張寫一張＝每張都強制重排一次）
   let ready = true;
   for (const b of shown) ready = draw(b, t, /** @type {Place} */ (b.place)) && ready;
-  if (shown.size && (!still || !ready)) raf = requestAnimationFrame(frame);   // 減少動態：都畫出來了就停（位置變了靠 IntersectionObserver 叫回來）
+  if (shown.size && (!still || !ready)) raf = requestAnimationFrame(frame);   // 停著：都畫出來了就停（位置變了靠 IntersectionObserver 叫回來、再播靠 scaid:motion）
 }
 
 /** 縮圖一出現就建板子（還不畫：捲進畫面才畫） @param {HTMLElement} thumb @param {IntersectionObserver} io @param {ResizeObserver} ro */
@@ -271,6 +277,7 @@ export function initThumbBoard() {
   });
   const ro = new ResizeObserver((es) => { for (const e of es) stale(boards.get(e.target)); });
   window.addEventListener('resize', () => shown.forEach(stale));
+  document.addEventListener('scaid:motion', () => { if (shown.size && !raf) raf = requestAnimationFrame(frame); });   // 全站動畫的暫停鈕：再播＝迴圈叫回來
   const scan = () => main.querySelectorAll(THUMBS).forEach((t) => build(/** @type {HTMLElement} */ (t), io, ro));
   scan();
   // 換頁、後台渲染的清單晚到＝新的縮圖（自己插的畫布不算）

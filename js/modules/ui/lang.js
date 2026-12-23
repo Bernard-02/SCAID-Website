@@ -64,6 +64,11 @@ export function applyLang(root = document) {
     if (el.dataset.zhLabel == null) el.dataset.zhLabel = el.getAttribute('aria-label') || '';
     el.setAttribute('aria-label', (lang === 'en' ? el.dataset.enLabel : el.dataset.zhLabel) || '');
   });
+  // title 也是（定位點 ::: 的 title＝區塊的名字，header.html .region-mark）：title 寫中文、英文寫 data-en-title
+  /** @type {NodeListOf<HTMLElement>} */ (root.querySelectorAll('[data-en-title]')).forEach(el => {
+    if (el.dataset.zhTitle == null) el.dataset.zhTitle = el.title;
+    el.title = (lang === 'en' ? el.dataset.enTitle : el.dataset.zhTitle) || '';
+  });
   // 後台的圖的 alt（cms-pages.js imgAttrs：那一則／那一段的標題）也跟語言走
   /** @type {NodeListOf<HTMLElement>} */ (root.querySelectorAll('[data-en-alt]')).forEach(el => el.setAttribute('alt', (lang === 'en' ? el.dataset.enAlt : el.dataset.zhAlt) || ''));
   // 切換鈕顯示「要切過去」的語言。報讀名稱＝看到的那個字（不另掛 aria-label：原本「切換為英文」裡沒有畫面上的「EN」＝語音控制說「按 EN」對不到，WCAG 2.5.3）；

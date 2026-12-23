@@ -46,7 +46,7 @@ const findAll = (el, p, out = []) => { for (const c of el?.children || []) if (c
 const text = n => (n.text ?? n.children.map(text).join('')).replace(/\s+/g, ' ').trim();
 
 // 介面文字：掃殼＋每頁的 data-label，一個 key 一筆（同 key 取第一次出現的字）；分類照 key 的開頭（setup-directus.cjs LABEL_CATS）
-const LABEL_CAT = k => k.startsWith('nav.') ? '選單與頁名' : /^(menu|bar|common|page)\./.test(k) ? '底列與共用' : k.startsWith('faculty.') ? '師資'
+const LABEL_CAT = k => k.startsWith('nav.') ? '選單與頁名' : k.startsWith('sitemap.') ? '網站地圖' : /^(menu|bar|common|page)\./.test(k) ? '底列與共用' : k.startsWith('faculty.') ? '師資'
   : k.startsWith('curriculum.') ? '課程' : k.startsWith('contact.') ? '聯絡' : k.startsWith('activities.') ? '動態' : k.startsWith('error.') ? '404' : null;
 function labels() {
   const m = new Map();

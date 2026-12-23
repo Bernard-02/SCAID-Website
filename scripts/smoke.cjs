@@ -1715,8 +1715,8 @@ const menuGo = async (page, href) => { await openMenu(page); await page.waitForT
     && prof.blocks === 2 && Math.abs(prof.blockGap - 48) < 0.5   // 清單之間 xl（同關於的小節，user 2026-11-25）。示意只留學歷、經歷兩個清單（user 2026-11-24：其餘刪掉、之後在後台自己加）
     && await d.$$eval('.page-section h3', hs => hs.map(h => h.textContent).join() === '學歷,經歷' && hs.every(h => !h.hasAttribute('data-label'))),   // 標題是內容、不是介面文字
     `師資詳細頁：照片在上、名字副標同列表、清單（學歷、經歷）＝Subsection title＋年份一行說明一行、清單之間 xl、標題不標 data-label（${JSON.stringify(prof)}）`);
-  const menuR = (await rect(d, '.menu-btn .bar-rect')).right;   // 返回鈕 icon 的右緣＝menu 鈕那一格的右緣（user 2026-12-23，同導覽矩形）
-  assert(Math.abs(bkr.right - menuR) < 1 && Math.abs(bkr.top - ph.top) < 1, `返回鈕：右緣對齊 menu 鈕那一格的右緣、上緣＝照片（${bkr.right},${bkr.top} vs ${menuR},${ph.top}）`);
+  const backR = (await rect(d, '.menu-btn .bar-rect')).right;   // 返回鈕 icon 的右緣＝menu 鈕那一格的右緣（user 2026-12-23，同導覽矩形）
+  assert(Math.abs(bkr.right - backR) < 1 && Math.abs(bkr.top - ph.top) < 1, `返回鈕：右緣對齊 menu 鈕那一格的右緣、上緣＝照片（${bkr.right},${bkr.top} vs ${backR},${ph.top}）`);
   await d.evaluate(() => window.scrollTo({ top: 600, behavior: 'instant' }));
   assert(await d.evaluate(() => scrollY) > 0 && Math.abs((await bk()).top - bkr.top) < 1, '返回鈕 sticky：捲動後還在左上角（真的有捲）');
   await d.click('.back-btn');
@@ -2422,6 +2422,58 @@ const menuGo = async (page, href) => { await openMenu(page); await page.waitForT
         a.href = 'faculty.html'; document.querySelector('#page-content')?.append(a); a.click(); requestAnimationFrame(tick); }));
       assert(low === 1, `手機：有右圖的頁換頁，右下角的鈕不淡出（途中最淡 ${low}）`); }
     await p.close();
+  }
+
+  // ── 全站動畫的播放／暫停（user 2026-12-23；moda 無障礙人工檢測 2.2.2。reduce-motion.js motionOff／setMotionOff、header.html .motion-btn、
+  //    slideshow.js 每個輪播自己的 .slide-toggle）：演真的 logo、真的 object ──
+  {
+    const a = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    await watch(a, { logo: true });
+    await a.goto(base + '/pages/about.html');
+    await a.waitForSelector('.slideshow[data-ready] > .slide-toggle');
+    await a.waitForFunction(() => !document.documentElement.classList.contains('is-intro'), null, { timeout: 12000 }).catch(() => {});
+    const st = () => a.evaluate(() => { const h = document.documentElement, show = /** @type {HTMLElement} */ (document.querySelector('.slideshow')), tg = /** @type {HTMLElement} */ (show.querySelector('.slide-toggle'));
+      return { off: h.classList.contains('motion-off'), track: /** @type {HTMLElement} */ (show.querySelector('.slide-track')).style.transform,
+        rect: getComputedStyle(/** @type {Element} */ (document.querySelector('.menu-btn .bar-rect')), '::before').animationPlayState,
+        obj: /** @type {HTMLCanvasElement} */ (document.querySelector('.object-canvas')).toDataURL().slice(-300),
+        name: [...document.querySelectorAll('.motion-btn .sr-only')].filter(e => getComputedStyle(e).display !== 'none').map(e => e.textContent?.trim()).join('|'),
+        tg: tg.getAttribute('aria-label'), saved: localStorage.getItem('scaid:motion') }; });
+    const order = await a.evaluate(() => { const f = [...document.querySelectorAll('a[href], button')], show = /** @type {Element} */ (document.querySelector('.slideshow')), tg = /** @type {Element} */ (show.querySelector('.slide-toggle')).getBoundingClientRect();
+      const sb = show.getBoundingClientRect();   // 輪播的鈕在框裡的左下角、左邊和底各留一點（user 2026-12-23：「我想要這個pause btn在box的左下角」）
+      return { page: f.slice(0, 3).map(e => e.className.split(' ')[0]).join(','), show: show.querySelector('button')?.className,
+        inside: tg.height > 0 && tg.top > sb.top && tg.left - sb.left > 2 && tg.left - sb.left < 20 && sb.bottom - tg.bottom > 2 && sb.bottom - tg.bottom < 20 }; });
+    assert(order.page === 'skip-link,region-mark,motion-btn' && order.show === 'slide-toggle' && order.inside,
+      `動畫暫停：全站那顆排在「跳到主要內容」、上方定位點後面第一個；輪播自己那顆是輪播裡第一個可以聚焦的、一直看得到、在框裡的左下角（${JSON.stringify(order)}）`);
+    const mb = await rect(a, '.motion-btn'), mn = await rect(a, '.menu-btn .bar-rect');
+    assert(Math.abs(mb.top + mb.height / 2 - mn.top - mn.height / 2) < 1 && Math.abs(1280 - mb.right - 60) < 1, `動畫暫停：桌面在底列那條線的右下角（中線 ${mb.top + mb.height / 2} vs ${mn.top + mn.height / 2}、右緣 ${mb.right}）`);
+    // 定位點（:::；user 2026-12-23，moda 人工檢測 2.4.5／2.4.7；header.html .region-mark）：上 U、下 Z、中 C，平常看不到、聚焦才出現；
+    // 「跳到主要內容」按下去＝焦點落在中央那個（看得到）、網址不多 #；title＝網站導覽頁說明裡那三個區塊的名字（要一致）
+    { const marks = await a.$$eval('.region-mark', l => l.map(m => `${m.id}/${/** @type {HTMLElement} */ (m).accessKey}/${/** @type {HTMLElement} */ (m).title}/${getComputedStyle(m).opacity}`).join(' '));
+      await a.focus('.skip-link'); await a.keyboard.press('Enter');
+      const landed = await a.evaluate(() => { const e = /** @type {HTMLElement} */ (document.activeElement), r = e.getBoundingClientRect(); return `${e.id}/${getComputedStyle(e).opacity}/${r.width > 10 && r.height > 10 && r.top >= 0}/${location.hash}`; });
+      assert(marks === 'AU/U/上方功能區塊/0 AZ/Z/下方功能區塊/0 AC/C/中央內容區塊/0' && landed === 'AC/1/true/', `定位點：三個、平常看不到；跳到主要內容＝焦點落在中央那個、看得到（${marks}；${landed}）`);
+      await a.evaluate(() => /** @type {HTMLElement} */ (document.activeElement).blur());
+      const sm = fs.readFileSync(path.join(ROOT, 'pages', 'sitemap.html'), 'utf8');
+      assert(['上方功能區塊', '中央內容區塊', '下方功能區塊', 'Top area', 'Main content area', 'Bottom area', 'Alt + U', 'Alt + C', 'Alt + Z', 'Firefox'].every(k => sm.includes(k)),
+        '網站導覽頁：快速鍵說明裡有三個定位點的名字（中英）、三組快速鍵、各瀏覽器的按法'); }
+    await a.$eval('.slideshow', el => el.scrollIntoView({ block: 'center' })); await a.waitForTimeout(1200);
+    const p0 = await st(); await a.waitForTimeout(500); const p1 = await st();
+    assert(!p0.off && p0.track !== p1.track && p0.obj !== p1.obj && p0.rect === 'running' && p0.name === '暫停動畫' && p0.tg === '暫停輪播', `動畫暫停：沒按之前都在動（${JSON.stringify({ ...p0, obj: 0, track: p0.track !== p1.track })}）`);
+    await a.click('.motion-btn'); await a.waitForTimeout(2200);   // 輪播是慢慢煞的（BRAKE）
+    const s0 = await st(); await a.waitForTimeout(600); const s1 = await st();
+    assert(s0.off && s0.track === s1.track && s0.obj === s1.obj && s0.rect === 'paused' && s0.name === '播放動畫' && s0.tg === '播放輪播' && s0.saved === 'off',
+      `動畫暫停：按了＝輪播、3D、menu 鈕的直條都停，名字換成播放，記在 localStorage（${JSON.stringify({ ...s0, obj: s0.obj === s1.obj, track: s0.track === s1.track })}）`);
+    await a.reload(); await a.waitForSelector('.slideshow[data-ready] > .slide-toggle');
+    assert((await st()).off, '動畫暫停：重新整理還是停著');
+    await a.waitForFunction(() => !document.documentElement.classList.contains('is-intro'), null, { timeout: 12000 }).catch(() => {});
+    await a.click('.motion-btn'); await a.$eval('.slideshow', el => el.scrollIntoView({ block: 'center' })); await a.waitForTimeout(1500);
+    const r0 = await st(); await a.waitForTimeout(500); const r1 = await st();
+    assert(!r0.off && r0.track !== r1.track && r0.rect === 'running' && r0.saved === 'on', `動畫暫停：再按＝接著動（${JSON.stringify({ ...r0, obj: 0, track: r0.track !== r1.track })}）`);
+    // 輪播自己那顆：只停這一個
+    await a.click('.slideshow .slide-toggle'); await a.mouse.move(640, 60); await a.waitForTimeout(2200);
+    const t0 = await st(); await a.waitForTimeout(500); const t1 = await st();
+    assert(!t0.off && t0.track === t1.track && t0.tg === '播放輪播' && t0.rect === 'running', `動畫暫停：輪播自己那顆只停那一個輪播（${JSON.stringify({ ...t0, obj: 0, track: t0.track === t1.track })}）`);
+    await a.close();
   }
 
   // ── 橫向手機（user 2026-12-02；tailwind.config.js 的 lp＝橫拿、高 ≤ 500、沒有滑鼠）：版型照寬的排（12 欄、內文置中），大小照直式手機。

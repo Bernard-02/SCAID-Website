@@ -4,7 +4,7 @@
  * 全部 document 委派＝片段注入前後都綁得到；狀態掛 <html> class（menu-open／news-open）
  */
 import { DUR, fadeSwap } from './motion.js';
-import { prefersReducedMotion } from './reduce-motion.js';
+import { prefersReducedMotion, motionOff, setMotionOff } from './reduce-motion.js';
 import { syncObject, openObject, closeObject } from './object.js';
 import { logoToStroke, logoPage } from './logo.js';
 import { flash, remeasure, fogged } from './item-marquee.js';
@@ -504,7 +504,10 @@ const newsItems = () => /** @type {HTMLElement[]} */ ([...document.querySelector
 const newsSleep = (/** @type {number} */ ms) => new Promise(r => setTimeout(r, ms));
 /** 看不到動態：不在首頁、首頁展開著（底列的動態淡掉了） */
 const newsAway = () => document.body.dataset.page !== 'index' || html.classList.contains('news-open') || html.classList.contains('news-closing');
-const newsHeld = () => newsAway()
+// 全站動畫的暫停鈕停著（motionOff，reduce-motion.js；user 2026-12-23）＝也不換：停在現在這則，在捲的那則停在當下（下面 newsRun）
+/** 正在捲的那一則的跑馬燈 @type {Animation | null} */ let newsRun = null;
+document.addEventListener('scaid:motion', () => { if (motionOff()) newsRun?.pause(); else newsRun?.play(); });
+const newsHeld = () => newsAway() || motionOff()
   || !!document.querySelector(window.SCAIDHelpers?.canHover() ? '.bar-news:is(:hover, :focus-visible)' : '.bar-news:focus-visible');   // 觸控：點完 :hover 會黏著
 function startNews() { newsAt = 0; runNews(++newsGen); }
 /** 換語言（lang.js 發 scaid:lang）：同一則換成新的字、從頭跑（user 2026-11-25：「切換語言的時候，首頁marquee的切換應該是加上fade，且從頭開始run動畫」）；
@@ -545,7 +548,10 @@ async function runNews(gen) {
     if (over > 0.5 && !still) {
       const run = cur.animate([{ transform: 'none' }, { transform: `translateX(${-over}px)` }],
         { duration: over / (MARQUEE_SPEED * parseFloat(getComputedStyle(cur).fontSize)) * 1000, easing: 'linear', fill: 'forwards' });
+      newsRun = run;
+      if (motionOff()) run.pause();   // 停著輪到的：先不捲，再播才開始（finished 等到那時）
       await run.finished.catch(() => {});
+      if (newsRun === run) newsRun = null;
       // 捲到尾停一下再換（user 2026-11-25：「marquee結束的時候應該跟開頭一樣會稍微停頓一下」）：停的長度＝開頭淡入那段（字還沒動的時間）
       if (alive()) await newsSleep(fade);
     } else await newsSleep(NEWS_HOLD);
@@ -610,11 +616,22 @@ export function initChrome() {
     const b = e.target instanceof Element ? e.target.closest('.bar-btn') : null;
     if (b) requestAnimationFrame(() => syncGrab(b));
   });
+  /** @type {WeakMap<Element, number>} */ const swaps = new WeakMap();
   document.addEventListener('click', (e) => {
     const t = e.target instanceof Element ? e.target : null;
     if (!t) return;
+    // 定位點（:::）與「跳到主要內容」（header.html；moda 2.4.5／2.4.7）：焦點移到 href 指的那個定位點＝它出現在畫面上（typography.css .region-mark:focus）。
+    // 自己接＝每個瀏覽器都一定聚焦得到、網址不多一段 #（快速鍵 Alt+U／C／Z 觸發的也是這個 click）
+    const mark = t.closest('.skip-link, .region-mark');
+    if (mark) { const to = document.getElementById((mark.getAttribute('href') || '').slice(1)); if (to) { e.preventDefault(); to.focus(); } return; }
     if (t.closest('.menu-btn')) { setMenu(!html.classList.contains('menu-open'), !e.detail); return; }   // detail 0＝鍵盤（Enter／空白鍵）
     if (t.closest('.theme-btn')) { toggleTheme(); return; }
+    // 全站動畫的播放／暫停（user 2026-12-23；reduce-motion.js）：圖示、名字跟著 html.motion-off 換（chrome.css），各模組聽 scaid:motion
+    // 動畫鈕、輪播鈕按了＝icon 換了、hover 的圓點位置也換：先淡出、在新的位置淡進來（user 2026-12-23：「比照menu的選項處理，圓點應該要先fade再出現，不是位移」；
+    // chrome.css .dot-swap：位置晚 --dur-fade 才換）。輪播那顆自己的 click 在 slideshow.js
+    const sw = t.closest('.motion-btn, .slide-toggle');
+    if (sw) { sw.classList.add('dot-swap'); clearTimeout(swaps.get(sw)); swaps.set(sw, setTimeout(() => sw.classList.remove('dot-swap'), DUR.fade * 1000 + 50)); }   // ＋50：位置那個 transition 從下一次算樣式才起算，晚一點拿掉＝不會在舊位置先亮一幀
+    if (t.closest('.motion-btn')) { setMotionOff(!motionOff()); return; }
     const play = t.closest('.play-btn');
     if (play instanceof HTMLElement) { openIntro(play, e); return; }
     if (t.closest('.figure-btn')) { openObjectDialog(e); return; }

@@ -32,6 +32,14 @@ export async function applyUiLabels(root = document) {
     el.dataset.zh = row.zh || row.en;
     el.dataset.en = row.en || row.zh;
   });
+  // title 也可以接（data-label-title；定位點 ::: 的 title＝網站地圖說明裡的區塊名字，同一筆＝改一處兩邊一起換，user 2026-12-23）：
+  // 寫進 lang.js 記著的那兩個（data-zh-title／data-en-title），不然切語言會被記著的舊字蓋回去
+  /** @type {NodeListOf<HTMLElement>} */ (root.querySelectorAll('[data-label-title]')).forEach(el => {
+    const row = map[el.dataset.labelTitle || ''];
+    if (!row?.zh && !row?.en) return;
+    el.dataset.zhTitle = row.zh || row.en;
+    el.dataset.enTitle = row.en || row.zh;
+  });
   applyLang(root);
   syncTitle();
 }

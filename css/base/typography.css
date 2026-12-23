@@ -91,6 +91,14 @@
     color: var(--theme-bg);
   }
   .skip-link:focus { top: var(--spacing-sm); }
+  /* 定位點（導盲磚 :::，header.html .region-mark；user 2026-12-23，moda 人工檢測 2.4.5／2.4.7）：平常看不到、鍵盤聚焦（Tab、快速鍵、「跳到主要內容」）才出現
+     ——樣子同 .skip-link（反白的一小塊＝壓在什麼上面都看得到）。各自出現在它那一區的開頭：上方＝畫面左上角、中央＝內容起始線的上面、下方＝menu 鈕的上面。
+     fixed＝不佔版面、捲到哪都在；藏著時不吃指標（不擋到底下的東西） */
+  .region-mark { position: fixed; left: var(--spacing-sm); z-index: 100; padding: 0 var(--spacing-xs); background: var(--theme-fg); color: var(--theme-bg); opacity: 0; pointer-events: none; }
+  .region-mark:focus { opacity: 1; pointer-events: auto; }
+  #AU { top: var(--spacing-sm); }
+  #AC { top: var(--top-h); translate: 0 -100%; }
+  #AZ { bottom: calc(var(--bar-pad) + var(--block-h) + var(--spacing-xs)); }
 
   /* 手機 text-s 是 14px，表單元件另保 16px：iOS Safari 對 <16px 的輸入框 focus 會整頁放大 */
   input, textarea, select { font-size: max(1em, 16px); }

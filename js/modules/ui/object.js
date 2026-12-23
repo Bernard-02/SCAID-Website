@@ -21,7 +21,7 @@
  * 減少動態＝不換、不自己轉，只畫第一個的正面（照樣可以拖著轉、放開直接回正面）。<html data-logo-still>（煙霧測試其他段落）＝整個不跑。
  */
 import { sitePath } from './site-base.js';
-import { prefersReducedMotion } from './reduce-motion.js';
+import { prefersReducedMotion, motionOff } from './reduce-motion.js';
 import { logoObject } from './logo.js';
 import { DUR, IPAD, IPAD_MS } from './motion.js';
 
@@ -66,7 +66,10 @@ const strokes = () => /** @type {Strokes} */ ({ n: 0, r: new Uint16Array(N * 2),
 const A = strokes(), B = strokes();
 const NO_3D = (new URLSearchParams(location.search).get('off') || '').split(',').includes('3d');   // 診斷用：網址帶 ?off=3d＝不畫（main.js OFF 那段）
 const off = () => NO_3D || root.hasAttribute('data-logo-still');   // 煙霧測試：整個不跑（不載模型、不畫），logo 也就一直是系名
-const still = () => prefersReducedMotion();
+// still＝不自己轉、不換下一個：全站動畫的暫停鈕（motionOff，reduce-motion.js；user 2026-12-23；沒按過＝跟系統的減少動態）——停在當下的角度、拖照樣能拖。
+// calm＝減少動態：換的那一段、放開轉回去不演（直接到位）
+const still = () => motionOff();
+const calm = () => prefersReducedMotion();
 const slot = () => document.querySelector('#page-content .page-figure > *');
 const visible = () => !off() && !root.classList.contains('logo-moving') && (inDialog || (wide.matches && !!slot()));
 const names = () => !off() && !root.classList.contains('logo-moving') && !inDialog && !wide.matches && !!slot();   // 手機（<768）、有右圖的頁、沒打開：不畫，只輪名字給 logo
@@ -210,7 +213,7 @@ function report() {
 function go(/** @type {Item} */ o) {
   const rnd = () => Float32Array.from({ length: ROWS * COLS }, () => Math.random() * (1 - FADE));
   swap = { a: rnd(), b: rnd() };
-  nxt = o; prog = still() ? 1 : 0;
+  nxt = o; prog = calm() ? 1 : 0;
   report();
 }
 function endSwap() {
@@ -261,7 +264,7 @@ function frame(/** @type {number} */ now) {
     if (restX || restY) { const k = Math.abs(restX) + Math.abs(restY) < 1e-3 ? 1 : 1 - Math.exp(-dt / 100); turn(restX * k, restY * k); restX -= restX * k; restY -= restY * k; }
   } else {
     if (!still()) spin = (spin + dt / SPIN * 2 * Math.PI) % (2 * Math.PI);
-    if (back && !still()) { const t = back.t = Math.min(1, back.t + dt / BACK); R = blend(back.q, quat(spun(spin)), t * t * (3 - 2 * t)); if (t >= 1) back = null; }
+    if (back && !calm()) { const t = back.t = Math.min(1, back.t + dt / BACK); R = blend(back.q, quat(spun(spin)), t * t * (3 - 2 * t)); if (t >= 1) back = null; }
     else { R = spun(spin); back = null; }
   }
   const key = nxt ? '' : `${cur?.slug}|${!!cur?.model}|${dark()}|${R.join()}`;
@@ -318,6 +321,7 @@ export function initObject() {
     sync();
   }).catch(e => console.warn('[object] 清單載入失敗', e));
   const c = canvas;
+  document.addEventListener('scaid:motion', () => { hold = HOLD; sync(); });   // 全站動畫的暫停鈕：再播＝從頭等一輪才換；手機只輪名字的計時器（sync）接回來
   // 滑鼠：移上去＝露出名字、不換下一個；移開＝從頭等一輪
   c.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') { reveal = true; report(); } });
   c.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') { reveal = false; hold = HOLD; report(); } });

@@ -92,7 +92,7 @@ const LOCK = (other, why) => [{ name: why, rule: { [other]: { _nnull: true } }, 
 // 給做好的欄位掛條件（紀錄：獎項名稱跟媒體互鎖、報導沒有主辦方）
 const COND = (f, conditions) => ({ ...f, meta: { ...f.meta, conditions } });
 // 介面文字的分類（後台整理用，前台只認 key；key 的開頭決定分類，seed-directus.cjs LABEL_CAT）
-const LABEL_CATS = ['選單與頁名', '分頁標題', '底列與共用', '師資', '課程', '聯絡', '動態', '404'].map(c => ({ text: c, value: c }));
+const LABEL_CATS = ['選單與頁名', '分頁標題', '底列與共用', '師資', '課程', '聯絡', '動態', '網站地圖', '404'].map(c => ({ text: c, value: c }));
 
 // 第三類原本是「業界導師」mentor，user 2026-11-24 改成行政管理、值也改 admin（「key 還是要改，這樣會誤導」）。
 // 這支只加不改＝已經建好的後台是另外改的：下拉的選項（PATCH /fields/faculty/category）、原本那幾筆的 category、介面文字的 key（faculty.type.admin）
@@ -469,7 +469,8 @@ const ICON_FOLDER = '網頁 icon';   // 網頁 icon 的檔放這個資料夾
 const ICON_NOTES = { play: '播放（底列 play 鈕、作品影片）', back: '返回鈕、上一個', next: '下一個', pause: '暫停', loud: '音量鈕（大聲）', half: '音量鈕（一半以下）',
   silence: '音量鈕（靜音）', fullscreen: '全螢幕', close: '關閉（放影片時）', day: '深色模式鈕：淺色時（hover＝淡成 night）', night: '深色模式鈕：深色時（hover＝淡成 day）', slideshow: '作品頁的排法：放映', grid: '作品頁的排法：總覽',
   volume: '音量拉桿那排直條', ig: '聯絡頁的 Instagram', yt: '聯絡頁的 YouTube（IG 右邊）',
-  news: '首頁展開動態時底部正中那顆（點了收回去）', shrink: '全螢幕中的全螢幕鈕（離開全螢幕）', share: '外部連結的清單列 hover 收完那一顆', doc: '首頁 news 點開後附件名字左邊那顆', link: '首頁 news 點開後連結名字左邊那顆（先放 share 當佔位）' };
+  news: '首頁展開動態時底部正中那顆（點了收回去）', shrink: '全螢幕中的全螢幕鈕（離開全螢幕）', share: '外部連結的清單列 hover 收完那一顆', doc: '首頁 news 點開後附件名字左邊那顆', link: '首頁 news 點開後連結名字左邊那顆（先放 share 當佔位）',
+  accessibility: '暫停／播放動畫鈕左邊那顆（右邊接 pause 或 play）', 'accessibility-2': '暫停／播放動畫鈕：hover／鍵盤聚焦時 accessibility 換成這張（反色）' };
 // 後台清單的預設檢視（照 SCCD）：介面文字照分類排＝同一類聚在一起；網頁 icon 看得到縮圖
 const PRESETS = {
   ui_labels: { tabular: { sort: ['category', 'sort'], fields: ['category', 'key', 'zh', 'en'] } },

@@ -274,6 +274,8 @@
   .item-list > li:nth-child(3n + 2) .item-thumb:not(:has(img))::before { animation-delay: -2s; }
   .item-list > li:nth-child(3n) .item-thumb:not(:has(img))::before { animation-delay: -4s; }
   @keyframes ph-marquee { to { transform: translateX(var(--ph-tile)); } }
+  /* 全站動畫暫停（html.motion-off，reduce-motion.js；user 2026-12-23）＝直條停在當下的位置；底列骨牌鈕的 hover 抓直條照常（chrome.js syncGrab 讀停住的位置） */
+  html.motion-off :is(.item-thumb, .profile-photo):not(:has(img))::before, html.motion-off .bar-rect::before { animation-play-state: paused; }
   /* 底列的骨牌鈕（menu、右下角右圖；user 2026-12-02，chrome.css .bar-rect）也是這排直條：直條寬＝logo 的直條（user 同一天：「stroke的粗細太小了，應該比照logo的粗度」）
      ＝20/70 骨牌高（--h；格寬＝高 × 45/70）。空隙＝佔位那段的一半（同一天：「這個stroke marquee之間的gap應該要再更密集一點」）＝最寬的 2.1 根比格子（2.25 根）窄、
      框裡一直至少有一根；一段 17 → 11 根寬、時間照比例縮＝速度不變。hover 抓中間那根拉寬（chrome.js syncGrab，PH 照這段圖樣算直條在哪）＝先停住 */
@@ -549,6 +551,20 @@
      「about輪播的圖片應該要再小一點，跟accordion的gallery一樣大」，接著「這個比例不要調整到pc的，pc還是要原本的scale」＝桌面照舊 16rem；相簿照舊 6rem）。
      只有一張＝照舊同小節圖（上面那條：最高 16rem）。slideshow.js 讀 max-height 當框高 */
   @media screen(phone) { .slideshow:has(.slide ~ .slide) { height: 8rem; max-height: 8rem; } }
+  /* 輪播自己的播放／暫停（user 2026-12-23；moda 人工檢測：輪播要有播放／暫停鍵、是進輪播的第一個焦點、一直看得到；slideshow.js 插，兩張以上才有）：
+     icon＝全站那套 pause／play、高＝骨牌的高；**在框裡的左下角、左邊和底各留 xs**（user 同一天最後定的：「我想要這個pause btn在box的左下角」；
+     中間一版是框裡左右正中貼底：「這個輪播的pause，我想放在box的中間，靠底部對齊，然後有稍微有點padding」；先做的是框的下面、靠內文欄左緣、下面多讓一顆的高）。
+     DOM 在照片前面＝鍵盤先到它。疊在照片上＝背後墊毛玻璃（.fs-blur，同作品頁的排法鈕；選單、放大 dialog 開著收掉＝同 .slide-blur）。
+     兩張疊在同一格、靠左＝換圖時左緣都在角落；換＝網站的 fade（同全站那顆 .motion-btn） */
+  .slide-toggle { position: absolute; z-index: 1; left: var(--spacing-xs); bottom: var(--spacing-xs); display: grid; justify-items: start; font-size: var(--block-h); color: var(--theme-fg); -webkit-tap-highlight-color: transparent; }
+  .slide-toggle .fs-blur { --f: var(--spacing-sm); --w: calc(var(--f) * 1.5); display: block; position: absolute; inset: calc(-1 * var(--f)); z-index: -1; pointer-events: none; }
+  .slide-toggle .fs-blur::after { opacity: 0.9; }   /* 比別處的 0.6 濃：這一塊小、糊完中間只剩六成左右，壓在全黑的照片上 icon 對底才有 3:1（1.4.11） */
+  html:is(.menu-open, :has(#figure-dialog[open]:not(.is-closing))) .slide-toggle .fs-blur > i,
+  html:is(.menu-open, :has(#figure-dialog[open]:not(.is-closing))) .slide-toggle .fs-blur::after { opacity: 0; }
+  /* 可點範圍撐到 44（pause 那張只有骨牌高的 0.39 倍寬）；下面撐出去的那段剛好到框底附近 */
+  .slide-toggle::before { content: ''; position: absolute; inset: min(-0.5rem, (var(--block-h) - 2.75rem) / 2) min(-0.5rem, (var(--block-h) * 45 / 70 - 2.75rem) / 2); }
+  .slide-toggle .icon { grid-area: 1 / 1; transition: var(--transition-fade); }
+  .slide-toggle:not(.is-paused) .icon-play, .slide-toggle.is-paused .icon-pause { opacity: 0; filter: blur(var(--blur)); }
   /* 照片＋兩側模糊那一層（slideshow.js 包）＝框本身、不伸出去；兩側的淡出＋模糊＝下面共用的那一套。只有一張＝兩側不淡（旁邊沒東西）。
      超出列的照片 overflow: clip 切掉：不用 hidden——hidden 的框程式還捲得動，點／聚焦到旁邊那張時瀏覽器會把整列捲歪（2026-11-23 煙霧測試踩過）。
      換掉的做法——2026-11-25 稍早：旁邊的圖橫向擠扁＋目前那張以外整段糊 2px、再之前框寬一成的平模糊；

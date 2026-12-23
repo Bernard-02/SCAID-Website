@@ -18,7 +18,7 @@
  * 減少動態／<html data-logo-still>（煙霧測試用）＝不演，直接到位（首頁是系名的文字）。
  */
 import { DUR } from './motion.js';
-import { prefersReducedMotion } from './reduce-motion.js';
+import { prefersReducedMotion, motionOff } from './reduce-motion.js';
 
 const TEXT_HOLD = 2600, STROKE_HOLD = 1400;   // 首頁來回：文字停多久、stroke 停多久（ms）
 const BLOCK = 45, GAP = 20, STROKE = 20;       // 骨牌寬、骨牌到 stroke 區的間隙、一根 stroke 的寬（viewBox 單位）
@@ -164,6 +164,8 @@ function stopLoop() { loop++; clearTimeout(timer); }
 function startLoop() {   // 首頁：stroke ⇄ 文字
   stopLoop();
   if (still()) return;
+  // 全站動畫暫停（motionOff，reduce-motion.js；user 2026-12-23）＝不來回、停在系名的文字（叫的人接著 settle）；離開首頁照舊先變回 stroke（logoToStroke）
+  if (motionOff()) { homeMode = 'text'; return; }
   const id = loop;
   const tick = () => {
     if (id !== loop || !el) return;
@@ -182,6 +184,11 @@ export function initLogo() {
   const q = (/** @type {string} */ s) => /** @type {HTMLElement[]} */ ([...(/** @type {HTMLElement} */ (el)).querySelectorAll(s)]);
   parts = { text: q('.logo-text')[0], word: q('.logo-word')[0], ruler: q('.logo-ruler')[0], bars: q('.logo-bars i'), band: q('.logo-band i'), blocks: q('.logo-block') };
   geometry();
+  // object 名字的縮放（chrome.css .logo-word 的 --s）＝一個 viewBox 單位是幾個 1rem/16：CSS 的 tan(atan2(長度, 長度)) iPad 的 Safari 算不出來（user 2026-12-23），
+  // 改在這裡量 logo 的寬算。logo 的寬跟著畫面變（vw、vh）＝ResizeObserver 盯著；換版型時 VW 也換了，寬一樣會變＝照樣叫得到
+  let s = '';
+  const scale = () => { const v = String(/** @type {HTMLElement} */ (el).getBoundingClientRect().width / VW * 16 / parseFloat(getComputedStyle(root).fontSize)); if (v !== s) /** @type {HTMLElement} */ (el).style.setProperty('--s', s = v); };
+  scale(); new ResizeObserver(scale).observe(el);
   // 手機／桌面兩套 logo 圖（寬不同）、英文版文字版的高只到英文最後一行（variables.css）：換版型＝重讀尺寸，直接畫到位。
   // 換語言＝演一次（logoLangOut／logoLangIn，lang.js）：途中（held）帶停著、不重畫；減少動態／data-logo-still 沒有 held＝照舊直接畫到位
   const refit = () => { geometry(); widths.clear(); if (shown && !held) { shown = want(); draw(shown); } };
@@ -195,6 +202,8 @@ export function initLogo() {
     if (now !== newsWas) { newsWas = now; if (shown) settle(); }
   }).observe(root, { attributes: true, attributeFilter: ['class'] });
   document.fonts?.ready.then(() => { widths.clear(); settle(); });   // 字體載好：名字的長度重量
+  // 全站動畫的暫停鈕按了（reduce-motion.js）：首頁＝停在文字／接著來回（startLoop 自己看 motionOff）。進場還沒演完＝演完那一段自己會叫 startLoop
+  document.addEventListener('scaid:motion', () => { if (!shown || root.classList.contains('is-intro')) return; if (atHome()) startLoop(); settle(); });
   if (still()) { settle(); reveal(); return; }
   // 進場：兩個骨牌貼在一起（長度＝負的兩個間隙）→ 拉開成帶 → 切成 stroke；首頁再停一下、展開成系名
   const to = { ...want(), mode: /** @type {'stroke'} */ ('stroke') }, from = { ...to, L: -2 * GAP };

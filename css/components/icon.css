@@ -41,5 +41,7 @@
   .icon-slideshow   { --icon: var(--i-slideshow, var(--no-icon)); --ar: 45.084 / 70; }   /* 作品頁的排法：放映／總覽 */
   .icon-grid        { --icon: var(--i-grid, var(--no-icon)); --ar: 45.084 / 70; }
   .icon-ig          { --icon: var(--i-ig, var(--no-icon)); --ar: 45.08 / 70; }   /* 聯絡頁的 Instagram（user 2026-11-24 給的 SCAID IG＝骨牌挖一個鏡頭） */
+  .icon-accessibility { --icon: var(--i-accessibility, var(--no-icon)); --ar: 45 / 70; }   /* 全站動畫播放／暫停鈕左邊那顆（user 2026-12-23 給的；chrome.css .motion-btn） */
+  .icon-accessibility-2 { --icon: var(--i-accessibility-2, var(--no-icon)); --ar: 45 / 70; }   /* 同一顆的反色版（實心、人形挖空）：hover／鍵盤聚焦時淡成這張（user 2026-12-23：「hover 無障礙btn的時候，用後臺icon-2的那個，反色處理」） */
   .icon-yt          { --icon: var(--i-yt, var(--no-icon)); --ar: 45.08 / 70; }   /* 聯絡頁的 YouTube（user 2026-11-24 給的，同 IG 的框：骨牌框裡一個播放三角），在 IG 右邊 */
 }
