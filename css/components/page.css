@@ -86,16 +86,20 @@
     top: var(--nav-y);
     height: 0;
     align-self: start;
-    width: 0.45em;
+    /* 矩形的寬高（--nav-w／--nav-rh）：桌面 0.45em × 1.6em；手機＝logo 的一根直條（寬 20/70 骨牌高、高＝骨牌高；user 2026-12-23：「手機上的這個anchor的btn的大小，比照logo的那個stroke一樣大」） */
+    --nav-w: 0.45em;
+    --nav-rh: 1.6em;
+    width: var(--nav-w);
     /* 矩形的右緣＝menu 鈕那一格（骨牌）的右緣（user 2026-12-12：「將nav btn對齊這個menu btn的右邊，手機也是這樣調整」；menu 鈕的直條同一天起從畫面最左緣鋪到
        這一格的右緣＝那條帶的右端；原本矩形的左緣對齊這一格的左緣）：往右讓「骨牌寬 − 矩形寬」。骨牌寬＝chrome.css .bar-rect 的算式 */
-    margin-left: calc(var(--block-h) * 45 / 70 - 0.45em);
+    margin-left: calc(var(--block-h) * 45 / 70 - var(--nav-w));
     /* --nav-h＝框最高多高＝錨點到 menu 鈕的骨牌上面隔一段 lg（dvh 才對得上 sticky）；--f＝淡出那一段多長（同選單的捲動框）。
        底＝骨牌的頂再往上 lg（user 2026-12-02：「這個nav 底部的fade應該要跟menu btn有更大的距離，目前感覺太靠近了」；原本到底列上緣 --bar-h＝剛好是骨牌的頂、
        淡掉的最後一格貼著它）。骨牌的頂＝畫面底往上 --bar-pad＋（底列那一行的高＋骨牌的高）÷ 2，算式同 chrome.css .site-menu 的 padding-bottom */
     --f: var(--spacing-lg);
     --nav-h: calc(100dvh - var(--bar-pad) - (max(var(--font-size-md) * var(--line-height-md), var(--block-h)) + var(--block-h)) / 2 - var(--spacing-lg) - var(--nav-y));
   }
+  @media screen(phone) { .section-nav { --nav-w: calc(var(--block-h) * 20 / 70); --nav-rh: var(--block-h); } }
   .section-nav-box {
     position: absolute;
     top: 0;
@@ -121,7 +125,7 @@
   .section-nav-dot { padding: 0 var(--nav-pad); }
   .section-nav-dot:focus-visible { outline-offset: -2px; }   /* 外框往裡畫：捲動框會切掉框外的 */
   .section-nav-dot::before {
-    content: ''; display: block; width: 0.45em; height: 1.6em;
+    content: ''; display: block; width: var(--nav-w); height: var(--nav-rh);
     box-shadow: inset 0 0 0 calc(var(--block-h) * 3 / 70) currentColor;
     transition: background-color var(--dur-fade) var(--ease-standard);
   }
@@ -132,7 +136,8 @@
 
   /* 返回鈕（點進去的詳細頁，user 2026-11-10 草圖）：col 1 左上角、上緣＝內容第一行，sticky 停在那條線（手機也是，在左緣那一條裡）。
      圖示＝back（ai 的 back & previous；user 2026-11-24，原本是反過來的 play），大小同底列的 play 鈕。
-     字級同段落導覽、左緣對齊 menu 鈕那一格的左緣（導覽矩形 2026-12-12 改成對齊右緣，這顆沒跟著動）；padding＋負 margin＝點擊範圍放大但 icon 位置不動 */
+     字級同段落導覽；icon 的右緣＝menu 鈕那一格（骨牌）的右緣，同導覽矩形（user 2026-12-23：「這個back btn，幫我都對齊這個menu的右邊好了」；原本左緣對齊左緣）：
+     往右讓「骨牌寬 − icon 寬」（45 − 32.793，back 的 --ar，icon.css）。padding＋負 margin＝點擊範圍放大但 icon 位置不動 */
   .back-btn {
     @apply text-md;
     --pad: 0.5em;
@@ -143,6 +148,7 @@
     top: calc(var(--top-h) - var(--pad));   /* 扣 padding：icon 本身停在 --top-h */
     padding: var(--pad);
     margin: calc(var(--pad) * -1);
+    margin-left: calc(var(--block-h) * (45 - 32.793) / 70 - var(--pad));
     line-height: 1;
   }
   .back-btn .icon { display: block; font-size: var(--block-h); }   /* 同 menu 鈕骨牌的高（user 2026-11-24，icon.css） */

@@ -218,7 +218,10 @@
     text-transform: uppercase;
     opacity: 0;
   }
-  .logo-word .is-zh { font-size: calc(29.2em * 1.07 / 33.28); }   /* ＝29.2px（上一條的 em）；寫成 px 會被 Freego CS2140401C（AA）擋：字級要用相對單位 */   /* Regular（user 2026-12-02：「這邊的logo，中文不需要是粗的」；原本 Medium） */
+  .logo-word .is-zh { font-size: calc(29.2em * 1.07 / 33.28); -webkit-text-stroke: calc(0.45em / 29.2) currentColor; }   /* ＝29.2px（上一條的 em）；寫成 px 會被 Freego CS2140401C（AA）擋：字級要用相對單位 */
+  /* 粗細＝Regular 和 Medium 中間（user 2026-12-23：先「就讓這兩個的是一致的」改成 Medium＝同系名圖，接著「中文可以調細一點嗎」）：中文字檔只有 Regular／Medium／Bold，
+     中間那級（Glow Sans 的 Book）沒切 → Regular 描一圈同色的邊、每邊多 0.225 個單位（筆畫寬照字檔 60／90‰em＝1.75／2.63 個單位 → 約 2.2）。
+     要再調＝改 0.45（0＝Regular、約 0.9＝Medium）。12-02～12-23 是 Regular（「這邊的logo，中文不需要是粗的」） */
   .logo-word.is-two { top: 0; transform: scale(var(--s)); }
   .logo-word.is-two > span { display: block; }
   .logo-word.is-two > :first-child { margin-top: calc(-3.83em * 1.07 / 33.28); }   /* ＝-3.83 個單位（這一行的字級＝33.28/1.07） */

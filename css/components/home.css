@@ -19,8 +19,12 @@
   html.news-open body[data-page="index"] :is(.site-logo, .top-blur) { transition-delay: var(--news-wait); }
   /* 首頁 main 撐滿一屏（未展開時是空的，頁面不捲）。直的方向 clip：清單升上來／滑下去時是用位移推到畫面底下，
      不切的話推出去那段會撐大可捲的高度，捲軸照撐大的量（變小、偏上），升完也不會自己回來、要捲一下才跳回去（user 2026-11-23 回報）。
-     切在 main 的底緣＝頁面底緣，升起的起點在畫面底緣以上＝看得到的部分切不到 */
-  body[data-page="index"] #page-content { min-height: 100svh; overflow-y: clip; }
+     切在 main 的底緣＝頁面底緣，升起的起點在畫面底緣以上＝看得到的部分切不到。
+     高用 lvh（user 2026-12-23，iPhone 的 Chrome：關於頁往下捲到上下工具列都收起來、點 logo 回首頁＝logo 沒滑、直接跳到中間、而且偏下；
+     收著時展開 news，logo 到頂也偏下）：原本 100svh＝工具列展開時的高，工具列收著時畫面比它高＝頁面比畫面矮一截，
+     iOS 擺固定元素（logo）的那個框就對不上畫面；news 展開時的 100dvh（page.css .page-body）在 iPhone 的 Chrome 也沒跟著變大。
+     代價：工具列展開時首頁多出「工具列收起來那段」可以捲（捲了工具列就收起來） */
+  body[data-page="index"] #page-content { min-height: 100lvh; overflow-y: clip; }
 
   /* 展開的動態清單（寬見下面）。
      出現＝從畫面底下往上滑進來、邊滑邊淡入，不是直接跳出來（user 2026-11-19）：起點＝清單上緣在畫面底緣，時長與曲線同 logo 上移那一段

@@ -643,8 +643,9 @@ export function initChrome() {
     if (e.detail && fogged(t)) { e.preventDefault(); return; }
     // 點選單連結：這裡不收，交給 router.js loadPage 先收選單、收完才淡出換頁（user 2026-11-18）；修飾鍵另開分頁的不路由＝選單留著
     if (t.closest('.site-menu a')) return;
-    // 手機選單全螢幕（chrome.css，user 2026-11-22）：點選單的空白處＝收選單。用 click 不用 pointerdown：拖著捲選單不會觸發
-    if (t.closest('.site-menu') && !t.closest('button') && phoneMenu.matches) { setMenu(false); return; }
+    // 點選單的空白處（選項的字以外：連結是 inline＝框就是字）＝收選單，手機、桌面都是（手機 user 2026-11-22；桌面 2026-12-23：「點擊文字以外的地方都可以收起來」）。
+    // 用 click 不用 pointerdown：拖著捲選單不會觸發
+    if (t.closest('.site-menu') && !t.closest('button')) { setMenu(false); return; }
     // 首頁展開著：只有底列正中那顆（.news-btn，上面）收得回去（user 2026-12-02：「news打開的時候，只能通過點擊下面的那個btn才能收起」；
     // 11-23 起點動態以外的地方、Esc 也收）
     // 首頁：點底列的動態＝原地展開、定位到看到的那則（不走 router：preventDefault → router 看到 defaultPrevented 放行）；展開著再點＝收回去。

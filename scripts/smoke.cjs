@@ -127,7 +127,7 @@ const watch = async (page, { logo = false } = {}) => {
   ] } })));
 };
 const css = (page, sel, prop, pseudo) => page.$eval(sel, (el, a) => getComputedStyle(el, a.pseudo || null)[a.prop], { prop, pseudo });
-const rect = (page, sel) => page.$eval(sel, el => { const r = el.getBoundingClientRect(); return { top: r.top, left: r.left, width: r.width, height: r.height, cy: r.top + r.height / 2 }; });
+const rect = (page, sel) => page.$eval(sel, el => { const r = el.getBoundingClientRect(); return { top: r.top, left: r.left, right: r.right, width: r.width, height: r.height, cy: r.top + r.height / 2 }; });
 const tx = (page, sel) => page.$eval(sel, el => new DOMMatrix(getComputedStyle(el).transform).m41);
 const has = (page, cls) => page.evaluate(c => document.documentElement.classList.contains(c), cls);
 // 選單下半部（user 2026-11-21）：次選單兩區之間、聯絡 → 語言鈕、語言鈕 → menu 鈕骨牌，三段距離都＝nav 的 gap
@@ -570,14 +570,14 @@ const menuGo = async (page, href) => { await openMenu(page); await page.waitForT
   {
     const th = await rect(m, '.figure-btn .bar-rect'), mr = await rect(m, '.menu-btn .bar-rect');
     const n = await rect(m, '.section-nav'), b = await rect(m, '.page-body');
-    // 第一格＝第一段（user 2026-12-02：沒有回頁頂的那一格了；11-25～12-01 最上面多一格＝導言）：矩形寬 0.45em、高 1.6em（em＝導覽的字級＝text-md）、
+    // 第一格＝第一段（user 2026-12-02：沒有回頁頂的那一格了；11-25～12-01 最上面多一格＝導言）：矩形＝logo 的一根直條（寬＝骨牌高 × 20/70、高＝骨牌高；user 2026-12-23）、
     // 上緣對在起始線（＝導言第一行的頂；「nav的位置還是需要對齊到頂部」）；沒輪到的＝線框（同摺疊的空心點：inset box-shadow、底透明）、目前那格＝實心；h1 只留給報讀
     const tp = await m.$eval('.section-nav-dot', x => { const s = getComputedStyle(x, '::before'); return { top: x.getBoundingClientRect().top + parseFloat(getComputedStyle(x).paddingTop), fs: parseFloat(getComputedStyle(x).fontSize),
       w: parseFloat(s.width), h: parseFloat(s.height), round: s.borderRadius, cur: x.getAttribute('aria-current'), bg: s.backgroundColor }; });
     const ring = await m.$eval('.section-nav-dot:not([aria-current])', x => { const s = getComputedStyle(x, '::before'); return s.backgroundColor === 'rgba(0, 0, 0, 0)' && s.boxShadow.startsWith(getComputedStyle(x).color) && s.boxShadow.endsWith(' inset'); });
     const lead = await rect(m, 'main .page-lead');
     assert(await m.$$eval('.section-nav-box > *', x => x.length === 4 && x.every(b => b.className === 'section-nav-dot')) && Math.abs(n.left + n.width - mr.left - mr.width) < 1 && n.left > mr.left && Math.abs(tp.top - lead.top) < 1 && Math.abs(lead.top - b.top) < 1
-      && Math.abs(tp.w - 0.45 * tp.fs) < 0.1 && Math.abs(tp.h - 1.6 * tp.fs) < 0.1 && tp.round === '0px' && tp.cur === 'true' && tp.bg !== 'rgba(0, 0, 0, 0)' && ring && await m.$eval('main h1', h => h.classList.contains('sr-only'))
+      && Math.abs(tp.w - mr.height * 20 / 70) < 0.1 && Math.abs(tp.h - mr.height) < 0.1 && tp.round === '0px' && tp.cur === 'true' && tp.bg !== 'rgba(0, 0, 0, 0)' && ring && await m.$eval('main h1', h => h.classList.contains('sr-only'))
       // 一格的框＝矩形的高、格與格之間 sm（user 2026-11-25：「anchor 之間的gap改成xs」「以這個高度爲主」→「nav 之間的gap是sm」；原本按鈕上下各留 0.25em）
       && await m.$eval('.section-nav-dot', x => Math.abs(x.getBoundingClientRect().height - parseFloat(getComputedStyle(x, '::before').height)) < 0.5),
       `手機段落導覽：4 格（第一格＝第一段、在頁頂亮它）、矩形右緣對齊 menu 鈕的右緣（user 2026-12-12）、上緣＝起始線、沒輪到的是線框、一格的框＝矩形的高、頁標題只給報讀（right ${n.left + n.width} vs ${mr.left + mr.width}、${JSON.stringify(tp)} vs 導言 ${lead.top}、線框 ${ring}）`);
@@ -967,7 +967,7 @@ const menuGo = async (page, href) => { await openMenu(page); await page.waitForT
     `換頁 fade 帶模糊（最糊 ${Math.max(...fade.map(f => f[2]))}px、最後 ${fade.at(-1)[2]}）`);
   assert(await m.evaluate(() => scrollY) === 0, '換頁後在頂部');
   assert(await css(m, '#custom-scrollbar-thumb', 'display') === 'none', 'mobile 無自製捲軸');
-  // 手機詳細頁：返回鈕在左緣那一條（對齊 menu 鈕、上緣＝照片）、捲動後 sticky 停住
+  // 手機詳細頁：返回鈕在左緣那一條（右緣對齊 menu 鈕那一格的右緣、user 2026-12-23；上緣＝照片）、捲動後 sticky 停住
   await m.goto(base + '/pages/faculty-detail.html');
   await m.waitForSelector('#site-header .site-bar');
   {
@@ -976,8 +976,8 @@ const menuGo = async (page, href) => { await openMenu(page); await page.waitForT
     const bk = await rect(m, '.back-btn .icon'), ph = await rect(m, '.profile-photo'), mr = await rect(m, '.menu-btn .bar-rect');
     await m.evaluate(() => scrollTo({ top: 600, behavior: 'instant' }));
     const y = await m.evaluate(() => scrollY);
-    assert(Math.abs(bk.left - mr.left) < 1 && Math.abs(bk.top - ph.top) < 1 && y > 0 && Math.abs((await rect(m, '.back-btn .icon')).top - bk.top) < 1,
-      `手機返回鈕：對齊 menu 鈕、照片上緣、捲動後 sticky（${bk.left},${bk.top} vs ${mr.left},${ph.top}；捲了 ${y}）`);
+    assert(Math.abs(bk.right - mr.right) < 1 && Math.abs(bk.top - ph.top) < 1 && y > 0 && Math.abs((await rect(m, '.back-btn .icon')).top - bk.top) < 1,
+      `手機返回鈕：對齊 menu 鈕、照片上緣、捲動後 sticky（${bk.right},${bk.top} vs ${mr.right},${ph.top}；捲了 ${y}）`);
     await m.setViewportSize({ width: 390, height: 844 }); await m.waitForTimeout(300);
   }
 
@@ -1715,8 +1715,8 @@ const menuGo = async (page, href) => { await openMenu(page); await page.waitForT
     && prof.blocks === 2 && Math.abs(prof.blockGap - 48) < 0.5   // 清單之間 xl（同關於的小節，user 2026-11-25）。示意只留學歷、經歷兩個清單（user 2026-11-24：其餘刪掉、之後在後台自己加）
     && await d.$$eval('.page-section h3', hs => hs.map(h => h.textContent).join() === '學歷,經歷' && hs.every(h => !h.hasAttribute('data-label'))),   // 標題是內容、不是介面文字
     `師資詳細頁：照片在上、名字副標同列表、清單（學歷、經歷）＝Subsection title＋年份一行說明一行、清單之間 xl、標題不標 data-label（${JSON.stringify(prof)}）`);
-  const menuL = (await rect(d, '.menu-btn .bar-rect')).left;   // 詳細頁沒有導覽矩形（user 2026-11-18）→ 對齊線拿 menu 鈕矩形左緣（導覽矩形本來就對齊它）
-  assert(Math.abs(bkr.left - menuL) < 1 && Math.abs(bkr.top - ph.top) < 1, `返回鈕左上角：對齊 menu 鈕矩形、照片上緣（${bkr.left},${bkr.top} vs ${menuL},${ph.top}）`);
+  const menuR = (await rect(d, '.menu-btn .bar-rect')).right;   // 返回鈕 icon 的右緣＝menu 鈕那一格的右緣（user 2026-12-23，同導覽矩形）
+  assert(Math.abs(bkr.right - menuR) < 1 && Math.abs(bkr.top - ph.top) < 1, `返回鈕：右緣對齊 menu 鈕那一格的右緣、上緣＝照片（${bkr.right},${bkr.top} vs ${menuR},${ph.top}）`);
   await d.evaluate(() => window.scrollTo({ top: 600, behavior: 'instant' }));
   assert(await d.evaluate(() => scrollY) > 0 && Math.abs((await bk()).top - bkr.top) < 1, '返回鈕 sticky：捲動後還在左上角（真的有捲）');
   await d.click('.back-btn');
