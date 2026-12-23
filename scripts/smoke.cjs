@@ -2466,6 +2466,17 @@ const menuGo = async (page, href) => { await openMenu(page); await page.waitForT
     await a.click('.motion-btn'); await a.$eval('.slideshow', el => el.scrollIntoView({ block: 'center' })); await a.waitForTimeout(1500);
     const r0 = await st(); await a.waitForTimeout(500); const r1 = await st();
     assert(!r0.off && r0.track !== r1.track && r0.rect === 'running' && r0.saved === 'on', `動畫暫停：再按＝接著動（${JSON.stringify({ ...r0, obj: 0, track: r0.track !== r1.track })}）`);
+    // 手機：沒有右下角右圖鈕的頁（首頁）＝動畫鈕往下補它的位置、底＝那一排骨牌的底；有右圖鈕的頁（關於）＝照舊在它上面
+    // （user 2026-12-23：「如果沒有右下角的btn的話，就把無障礙的btn往下對齊」；chrome.js placeMotionBtn、chrome.css .motion-btn.is-low）
+    { const m = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true });
+      await watch(m);
+      await m.goto(base + '/index.html'); await m.waitForSelector('.motion-btn'); await m.waitForTimeout(900);
+      const lo = await rect(m, '.motion-btn'), dom = await rect(m, '.menu-btn .bar-rect');
+      await m.goto(base + '/pages/about.html'); await m.waitForSelector('.figure-btn.has-figure'); await m.waitForTimeout(900);
+      const hi = await rect(m, '.motion-btn'), fig = await rect(m, '.figure-btn .bar-rect');
+      assert(Math.abs(lo.top + lo.height - dom.top - dom.height) < 1 && hi.top + hi.height < fig.top - 8,
+        `動畫暫停：手機沒有右圖鈕的頁＝往下、底對齊骨牌的底（${lo.top + lo.height} vs ${dom.top + dom.height}）；有的頁＝在右圖鈕上面（${hi.top + hi.height} vs ${fig.top}）`);
+      await m.close(); }
     await a.close();
   }
 

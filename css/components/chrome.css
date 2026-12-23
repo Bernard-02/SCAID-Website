@@ -522,6 +522,15 @@
   /* 手機：底＝選單裡深色模式鈕的底（user 2026-12-23：「手機版的無障btn，幫我對齊截圖中，mode btn的那個位置」；原本右圖鈕上面隔 sm）＝.site-menu 的 padding-bottom
      同一條算式＝離右圖鈕 xl、跟左邊深色模式鈕到 menu 鈕一樣；上下排的下面那張（pause／play）跟深色模式鈕同一條線。算式改了兩邊一起改 */
   @media screen(phone) { .motion-btn { bottom: calc(var(--bar-pad) + (max(var(--font-size-md) * var(--line-height-md), var(--block-h)) + var(--block-h)) / 2 + var(--spacing-xl)); } }
+  /* 沒有右下角右圖鈕的頁（首頁、作品、404）＝往下補它的位置：下面那張（pause／play）的底＝那顆骨牌的底（user 2026-12-23：「如果沒有右下角的btn的話，
+     就把無障礙的btn往下對齊」）。.is-low＝chrome.js placeMotionBtn（syncFigure 叫）。
+     換位置＝整顆滑過去、不淡不糊（user 同一天：「首頁切換到其他頁面的時候，這個無障礙的btn是用位移的方式調整位置，不是fade，它不會blur」；
+     先做的是先淡出、在新的位置淡進來）：時長、曲線同 logo 從首頁上移（--dur-slow）。進場還沒演完（鈕還藏著）＝直接到位 */
+  @media screen(phone) {
+    .motion-btn { transition: bottom var(--dur-slow) var(--ease-standard); }
+    .motion-btn.is-low { bottom: calc(var(--bar-pad) + (max(var(--font-size-md) * var(--line-height-md), var(--block-h)) - var(--block-h)) / 2); }
+    html.is-intro .motion-btn { transition: none; }
+  }
   .motion-face { display: flex; align-items: center; gap: calc(var(--block-h) * 45 / 140); font-size: var(--block-h); transition: var(--transition-fade); }
   .motion-state { display: grid; justify-items: start; }
   .motion-state .icon { grid-area: 1 / 1; transition: var(--transition-fade); }
@@ -537,6 +546,10 @@
   @media (hover: hover) { .motion-btn:hover .icon-accessibility-2 { opacity: 1; } .motion-btn:hover .icon-accessibility { opacity: 0; } }
   html:not(.input-touch) .motion-btn:focus-visible .icon-accessibility-2 { opacity: 1; }
   html:not(.input-touch) .motion-btn:focus-visible .icon-accessibility { opacity: 0; }
+  /* 點一下＝反色一下（手機沒有 hover；user 2026-12-23：「無障礙的btn，在手機上，點一下也會有反色一下的效果」）：chrome.js 點了掛 .is-flash、--dur-fade 後拿掉＝
+     淡進反色版、再淡回來（約 0.8 秒）。滑鼠、鍵盤點的時候本來就是反色（hover／聚焦）＝看不出差別 */
+  .motion-btn.is-flash .icon-accessibility-2 { opacity: 1; }
+  .motion-btn.is-flash .icon-accessibility { opacity: 0; }
   html:not(.motion-off) .motion-btn [data-label="bar.motion.play"], html.motion-off .motion-btn [data-label="bar.motion.pause"] { display: none; }
   /* 進場（logo 演完才出，同底列）；放大 dialog 開著＝同底列左邊那組：模糊＋疊白（這時本來就點不到） */
   html.is-intro:not([data-logo-still]) .motion-btn { pointer-events: none; }

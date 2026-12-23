@@ -246,9 +246,23 @@ export function syncFigure() {
   const btn = document.querySelector('.figure-btn'), dialog = figureDialog();
   if (!btn || !dialog) return;   // header 片段還沒注入
   if (dialog.open) dialog.close();   // 開著時換頁（上一頁／下一頁）
-  btn.classList.toggle('has-figure', !!document.querySelector('#page-content .page-figure'));
+  const has = !!document.querySelector('#page-content .page-figure');
+  btn.classList.toggle('has-figure', has);
+  placeMotionBtn(!has);
   dialog.classList.remove('has-nav');
   syncObject();
+}
+// 手機：沒有右下角右圖鈕的頁（首頁、作品、404），全站的動畫鈕往下補它的位置（user 2026-12-23：「如果沒有右下角的btn的話，就把無障礙的btn往下對齊」；
+// chrome.css .motion-btn.is-low，只有手機那條 media 吃）。換位置＝整顆滑過去（CSS 的 bottom transition；user 同一天：「是用位移的方式調整位置，不是fade」）
+// 第一次（header 剛注入）直接到位、不滑：鈕已經畫在沒 .is-low 的位置，直接開首頁會從上面滑下來一次
+let motionPlaced = false;
+/** @param {boolean} low */
+function placeMotionBtn(low) {
+  const b = /** @type {HTMLElement | null} */ (document.querySelector('.motion-btn'));
+  if (!b) return;
+  if (!motionPlaced) b.style.transition = 'none';
+  b.classList.toggle('is-low', low);
+  if (!motionPlaced) { b.offsetHeight; b.style.transition = ''; motionPlaced = true; }
 }
 /** PC 以外那顆鈕：開 dialog 看 object @param {MouseEvent} e */
 function openObjectDialog(e) {
@@ -617,6 +631,7 @@ export function initChrome() {
     if (b) requestAnimationFrame(() => syncGrab(b));
   });
   /** @type {WeakMap<Element, number>} */ const swaps = new WeakMap();
+  let flashT = 0;
   document.addEventListener('click', (e) => {
     const t = e.target instanceof Element ? e.target : null;
     if (!t) return;
@@ -631,6 +646,8 @@ export function initChrome() {
     // chrome.css .dot-swap：位置晚 --dur-fade 才換）
     const sw = t.closest('.motion-btn');
     if (sw) { sw.classList.add('dot-swap'); clearTimeout(swaps.get(sw)); swaps.set(sw, setTimeout(() => sw.classList.remove('dot-swap'), DUR.fade * 1000 + 50)); }   // ＋50：位置那個 transition 從下一次算樣式才起算，晚一點拿掉＝不會在舊位置先亮一幀
+    // 點一下＝無障礙那張反色一下（手機沒有 hover；chrome.css .is-flash：淡進反色、--dur-fade 後拿掉＝淡回來）
+    if (sw) { sw.classList.add('is-flash'); clearTimeout(flashT); flashT = setTimeout(() => sw.classList.remove('is-flash'), DUR.fade * 1000); }
     if (t.closest('.motion-btn')) { setMotionOff(!motionOff()); return; }
     const play = t.closest('.play-btn');
     if (play instanceof HTMLElement) { openIntro(play, e); return; }
