@@ -615,6 +615,14 @@ const menuGo = async (page, href) => { await openMenu(page); await page.waitForT
       && await m.$eval('.site-bar .figure-btn .bar-rect', r => { const g = r.querySelector('.bar-grab')?.getBoundingClientRect(); return !!g && Math.abs(g.left - r.getBoundingClientRect().left) < 0.5 && Math.abs(g.right - document.documentElement.clientWidth) < 0.5; }),
       `手機 object：沒有 ‹ X ›；關閉鈕疊在底列那顆的位置、自己不畫；底列那顆＝抓著、從格子左緣拉到畫面最右緣（＝開著；user 2026-12-12）（${JSON.stringify(ob)} vs ${JSON.stringify(th)}）`);
   }
+  // 全站動畫鈕在這種 dialog 裡照常清楚、點得到（user 2026-12-30）：.figure-motion 疊在它上面接點擊，按了 dialog 不關
+  { const a = await rect(m, '.motion-btn'), b = await rect(m, '.figure-motion'), off = () => m.evaluate(() => document.documentElement.classList.contains('motion-off'));
+    const look = await css(m, '.motion-face', 'filter') + await css(m, '.motion-face', 'opacity'), was = await off();
+    await m.mouse.click(a.left + a.width / 2, a.top + a.height / 2);
+    const now = await off(), open = await m.$eval('#figure-dialog', d => d.open && !d.classList.contains('is-closing'));
+    await m.click('.figure-motion');
+    assert(look === 'none1' && ['left', 'top', 'width', 'height'].every(k => Math.abs(a[k] - b[k]) < 0.5) && now !== was && await off() === was && open,
+      `手機 object：無障礙鈕不糊、點得到、dialog 不關（${look}、${was} → ${now}、${JSON.stringify(a)} vs ${JSON.stringify(b)}）`); }
   await m.mouse.click(195, 400);   // 點在 object 上：不關（那是露出名字／拖著轉，object.js）
   assert(await m.$eval('#figure-dialog', d => d.open && !d.classList.contains('is-closing')), '點 object 本身：dialog 不關');
   await m.mouse.click(195, 700);   // 點旁邊（object 在畫面正中 243～601）

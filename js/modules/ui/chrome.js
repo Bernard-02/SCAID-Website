@@ -644,11 +644,12 @@ export function initChrome() {
     // 全站動畫的播放／暫停（user 2026-12-23；reduce-motion.js）：圖示、名字跟著 html.motion-off 換（chrome.css），各模組聽 scaid:motion
     // 動畫鈕按了＝icon 換了、hover 的圓點位置也換：先淡出、在新的位置淡進來（user 2026-12-23：「比照menu的選項處理，圓點應該要先fade再出現，不是位移」；
     // chrome.css .dot-swap：位置晚 --dur-fade 才換）
-    const sw = t.closest('.motion-btn');
+    // .figure-motion＝手機的右圖 dialog 裡疊在它上面、只接點擊的那顆（header.html）；反應都做在看得到的那顆上
+    const sw = t.closest('.motion-btn, .figure-motion') && document.querySelector('.motion-btn');
     if (sw) { sw.classList.add('dot-swap'); clearTimeout(swaps.get(sw)); swaps.set(sw, setTimeout(() => sw.classList.remove('dot-swap'), DUR.fade * 1000 + 50)); }   // ＋50：位置那個 transition 從下一次算樣式才起算，晚一點拿掉＝不會在舊位置先亮一幀
     // 點一下＝無障礙那張反色一下（手機沒有 hover；chrome.css .is-flash：淡進反色、--dur-fade 後拿掉＝淡回來）
     if (sw) { sw.classList.add('is-flash'); clearTimeout(flashT); flashT = setTimeout(() => sw.classList.remove('is-flash'), DUR.fade * 1000); }
-    if (t.closest('.motion-btn')) { setMotionOff(!motionOff()); return; }
+    if (sw) { setMotionOff(!motionOff()); return; }
     const play = t.closest('.play-btn');
     if (play instanceof HTMLElement) { openIntro(play, e); return; }
     if (t.closest('.figure-btn')) { openObjectDialog(e); return; }

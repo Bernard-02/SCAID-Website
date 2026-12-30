@@ -172,6 +172,9 @@
     <!-- 手機的右圖 object（chrome.js openObjectDialog 掛 .is-object）：沒有 ‹ X ›，關閉＝打開它的那顆骨牌、留在右下角原位——同 menu 鈕：開著中央圓點常駐、再點一次就關
          （user 2026-11-24：「下面沒有 X，是打開的那個 btn，保持在右下角，跟 menu 一樣的邏輯」）。dialog 開著外面點不到（showModal＝其他地方 inert）→ 在 dialog 裡同一個位置放一顆一樣的 -->
     <button type="button" class="bar-btn figure-obj-close" aria-label="關閉" data-en-label="Close"><span class="bar-rect"></span></button>
+    <!-- 全站動畫鈕在這種 dialog 裡也點得到（user 2026-12-30：「在手機上打開ASCII的時候，這個無障礙也可以被點擊，不是blur的狀態」）：同上面那顆＝疊在 .motion-btn 的位置只接點擊、自己不畫。
+         放在關閉鈕後面＝一開的焦點照舊在關閉鈕 -->
+    <button type="button" class="figure-motion"><span data-label="bar.motion.pause" class="sr-only" data-en="Pause animations">暫停動畫</span><span data-label="bar.motion.play" class="sr-only" data-en="Play animations">播放動畫</span></button>
     </div>
   </dialog>
   <!-- 中央的定位點：放殼的最後面＝DOM 上緊接著 <main>（<main> 換頁時整個換掉、放不了東西），下一個 Tab 就進內容；「跳到主要內容」也跳到這裡 -->

@@ -551,15 +551,16 @@
      淡進反色版、再淡回來（約 0.8 秒）。滑鼠、鍵盤點的時候本來就是反色（hover／聚焦）＝看不出差別 */
   .motion-btn.is-flash .icon-accessibility-2 { opacity: 1; }
   .motion-btn.is-flash .icon-accessibility { opacity: 0; }
-  html:not(.motion-off) .motion-btn [data-label="bar.motion.play"], html.motion-off .motion-btn [data-label="bar.motion.pause"] { display: none; }
+  html:not(.motion-off) :is(.motion-btn, .figure-motion) [data-label="bar.motion.play"], html.motion-off :is(.motion-btn, .figure-motion) [data-label="bar.motion.pause"] { display: none; }
   /* 進場（logo 演完才出，同底列）；放大 dialog 開著＝同底列左邊那組：模糊＋疊白（這時本來就點不到） */
   html.is-intro:not([data-logo-still]) .motion-btn { pointer-events: none; }
   html.is-intro:not([data-logo-still]) .motion-face { opacity: 0; filter: blur(var(--blur)); }
-  html:has(#figure-dialog[open]:not(.is-closing)) .motion-face { filter: blur(var(--blur)); opacity: 0.4; }
+  /* 手機的右圖 object（.is-object）例外＝照常清楚、點得到（user 2026-12-30；接點擊的是 dialog 裡的 .figure-motion） */
+  html:has(#figure-dialog[open]:not(.is-closing, .is-object)) .motion-face { filter: blur(var(--blur)); opacity: 0.4; }
   /* 觸控的可點範圍撐到 44 以上（同 .bar-btn::before；畫面不變）。手機上跟下面右圖鈕撐大的範圍在中間疊到的那 8px＝這顆在上面（z 61）、右圖鈕看得到的那一塊不受影響 */
-  @media (pointer: coarse) { .motion-btn::before { content: ''; position: absolute; inset: min(-0.5rem, (var(--block-h) - 2.75rem) / 2) -0.5rem; } }
+  @media (pointer: coarse) { :is(.motion-btn, .figure-motion)::before { content: ''; position: absolute; inset: min(-0.5rem, (var(--block-h) - 2.75rem) / 2) -0.5rem; } }
   /* 手機上下排＝鈕只有一個 icon 寬（390 寬約 20px）＝左右也撐到 44 */
-  @media screen(phone) { .motion-btn::before { inset-inline: min(-0.5rem, (var(--block-h) * 45 / 70 - 2.75rem) / 2); } }
+  @media screen(phone) { :is(.motion-btn, .figure-motion)::before { inset-inline: min(-0.5rem, (var(--block-h) * 45 / 70 - 2.75rem) / 2); } }
   /* 背後的毛玻璃（.fs-blur，下面作品頁那塊）：直式手機一直有——原本左右排時這顆比內文右邊讓出來的那一欄（--rail-w）寬、左邊約 10px 疊在內文的右緣上
      （2026-12-23 手機改上下排之後不疊了：390 寬離內文 19px、320 寬 14px；毛玻璃先留著）；
      外擴只有 sm＝不蓋到下面的右圖鈕。作品頁（作品會捲到它底下）每種版型都有，寫在下面那條。選單、放大 dialog 開著（後面已經糊了）、進場＝收掉 */
@@ -722,7 +723,9 @@
   @media screen(lp) { .figure-dialog.is-object { --top-h: var(--block-h); } }
   /* 手機的右圖 object（.is-object，chrome.js openObjectDialog；user 2026-11-24）：沒有 ‹ X ›（整組控制列不出）；
      關閉＝打開它的那顆骨牌，在底列 .figure-btn 的位置（右＝內距、底＝--bar-pad、高＝那一行），中央圓點常駐＝同 menu 鈕開著 */
-  .figure-obj-close { display: none; }
+  .figure-obj-close, .figure-motion { display: none; }
+  /* 疊在全站動畫鈕上的那顆（header.html）：位置＝上面手機那條 .motion-btn 的 bottom（有右圖鈕的頁才開得了＝不會是 .is-low）、大小＝兩張 icon 上下排，改了兩邊一起改 */
+  .figure-dialog.is-object .figure-motion { display: block; position: absolute; right: var(--container-padding); bottom: calc(var(--bar-pad) + (max(var(--font-size-md) * var(--line-height-md), var(--block-h)) + var(--block-h)) / 2 + var(--spacing-xl)); width: calc(var(--block-h) * 45 / 70); height: calc(var(--block-h) * (2 + 45 / 140)); -webkit-tap-highlight-color: transparent; }
   .figure-dialog.is-object .figure-ctrl { display: none; }
   .figure-dialog.is-object .figure-obj-close { @apply text-md; display: inline-flex; align-items: center; position: absolute; right: var(--container-padding); bottom: var(--bar-pad); height: max(1.5em, var(--block-h)); }
   /* 先讓背景跟 logo 動、動完內容（影片＋控制列）才淡出來（user 2026-11-23；chrome.js openFigure 掛 .is-waiting） */
