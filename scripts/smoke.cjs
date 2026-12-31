@@ -447,6 +447,9 @@ const menuGo = async (page, href) => { await openMenu(page); await page.waitForT
     assert(await m.$eval(`.site-menu a[href="${slug}.html"]`, a => a.classList.contains('active') && a.getAttribute('aria-current') === 'page'), 'active ' + slug);
     assert(await m.$eval('#sr-route-announcer', el => el.textContent) === await m.title(), 'announced ' + slug);
     assert(await m.evaluate(() => document.activeElement.id) === 'page-content', 'focus main ' + slug);
+    // 分享縮圖（user 2026-12-31）：每一頁的 head 都有、換頁後也只有一份、圖檔在
+    { const im = await m.$$eval('meta[property="og:image"]', x => x.map(e => e.getAttribute('content')));
+      assert(im.length === 1 && fs.existsSync(path.join(ROOT, new URL(im[0]).pathname)), `og:image ${slug}（${im}）`); }
     // head 的 metadata 跟著換成這一頁的（user 2026-11-26 docs/metadata.txt；router syncHeadMeta）：canonical／og:title＝這一頁 HTML 寫的、只有一份；分頁標題照舊「頁名 - SCAID」
     { const want = fs.readFileSync(path.join(ROOT, `pages/${slug}.html`), 'utf8'), pick = (/** @type {RegExp} */ re) => (want.match(re) || [])[1] || '';
       const h = await m.evaluate(() => ({ canon: [...document.querySelectorAll('link[rel="canonical"]')].map(l => l.getAttribute('href')), og: [...document.querySelectorAll('meta[property="og:title"]')].map(x => x.getAttribute('content')) }));

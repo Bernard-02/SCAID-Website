@@ -9,15 +9,20 @@
        網域同 js/config/slugs.js CLEAN_URL_HOSTS（這裡跑在任何程式之前，import 不到，兩邊一起改）；本機、GitHub Pages 找不到的路徑不會回這一頁＝不用管 -->
   <script>(function(l){var p=l.pathname;if(l.hostname!=='scaid.usc.edu.tw'||p.indexOf('/',1)<0)return;l.replace(/^\/[^/]+\/$/.test(p)?p.slice(0,-1)+l.search+l.hash:'/pages/404.html')})(location)</script>
   <script>(function(){var t;try{t=sessionStorage.getItem('scaid:theme')}catch(e){}if(t!=='dark'&&t!=='light')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';t==='dark'&&(document.documentElement.dataset.theme='dark')})();document.documentElement.classList.add('is-intro');setTimeout(function(){document.documentElement.classList.remove('is-intro')},6000)</script>
-  <link rel="icon" type="image/svg+xml" href="images/favicon.svg?v=4">   <!-- ?v＝換圖就加一（瀏覽器 favicon 快取很頑固）；先用矩形＋圓；TODO 正式 SVG、apple-touch-icon、og:image -->
-  <meta name="description" content="SCAID - Bachelor Program in Advanced Integrated Design, Shih Chien University 實踐大學 AI 設計職人學士學位學程">   <!-- metadata：user 2026-11-26 給的那份（沒進 repo）；網址＝正式站的乾淨網址（js/config/slugs.js 的 slug，改了 slug 這裡要跟著改）。還沒有 og:image（沒有圖＝twitter:card 用 summary） -->
+  <link rel="icon" type="image/svg+xml" href="images/favicon.svg?v=4">   <!-- ?v＝換圖就加一（瀏覽器 favicon 快取很頑固）；先用矩形＋圓；TODO apple-touch-icon -->
+  <meta name="description" content="SCAID - Bachelor Program in Advanced Integrated Design, Shih Chien University 實踐大學 AI 設計職人學士學位學程">   <!-- metadata：user 2026-11-26 給的那份（沒進 repo）；網址＝正式站的乾淨網址（js/config/slugs.js 的 slug，改了 slug 這裡要跟著改）。og:image＝images/share.png（後台「分享縮圖」那張的副本：後台 robots.txt 擋爬蟲、不能直接指後台），換圖＝蓋同名檔、每一頁的 ?v= 加一 -->
   <link rel="canonical" href="https://scaid.usc.edu.tw/">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="SCAID - Bachelor Program in Advanced Integrated Design, Shih Chien University 實踐大學 AI 設計職人學士學位學程">
   <meta property="og:title" content="SCAID - Bachelor Program in Advanced Integrated Design, Shih Chien University 實踐大學 AI 設計職人學士學位學程">
   <meta property="og:description" content="SCAID - Bachelor Program in Advanced Integrated Design, Shih Chien University 實踐大學 AI 設計職人學士學位學程">
   <meta property="og:url" content="https://scaid.usc.edu.tw/">
-  <meta name="twitter:card" content="summary">
+  <meta property="og:image" content="https://scaid.usc.edu.tw/images/share.png?v=1">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="SCAID logo">
+  <meta name="twitter:card" content="summary_large_image">
   <title>SCAID - Bachelor Program in Advanced Integrated Design, Shih Chien University 實踐大學 AI 設計職人學士學位學程</title>
   <link rel="stylesheet" href="fonts/glow-sans-tc-compressed/font.css?v=f67c9f10">   <!-- 中文字體 Glow Sans TC Compressed：自架的 woff2 切片（scripts/build-fonts.py 產生） -->
   <link rel="stylesheet" href="css/output.css">

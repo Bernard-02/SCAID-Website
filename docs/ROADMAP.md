@@ -124,7 +124,8 @@
 - [ ] **圖片改走 CloudFront**（user 2026-11-27，比照 SCCD 的 `CMS_CDN_BASE`）：前台 E3CYJ5880KIXQ3 加 origin＝bucket `scaidcms.usc.edu.tw`、behavior `Directus11/*` → 圖片網址 `https://scaid.usc.edu.tw/Directus11/<filename_disk>`；請求單 `docs/IT-請求-圖片走CloudFront.txt`，等 IT。IT 好了＝前台各處讀圖改用即時的 filename_disk 組網址（不寫死副檔名，WebP 轉檔會換）、讀不到退回 `/assets`；PDF、下載附件照舊走 `/assets`。
 - [ ] `robots.txt`、`sitemap.xml`：現在都沒有。
 - [x] 各頁的 description、og、canonical：user 2026-11-26 給的 metadata（沒進 repo）寫進各頁 `<head>`；router 換頁時跟著換 head（不然冷載入 index.html 的 canonical 會一直指首頁）。
-- [ ] og:image、apple-touch-icon：等圖（user 給的 metadata 那兩格空著；有圖之後 twitter:card 改 summary_large_image）。
+- [x] og:image（2026-12-31）：`images/share.png`＝後台「分享縮圖」那張的副本，每一頁同一張。
+- [ ] apple-touch-icon：等圖。
 - [ ] **LINE／FB 貼乾淨網址的預覽＝首頁的**：預覽的爬蟲不跑 JS，CloudFront 把 `/about` 回成 index.html＝看到的是首頁的 og（SCCD 也一樣）。Google 會跑 JS＝靠 router 換 head 沒問題。要修＝上傳時每一頁多傳一份沒有副檔名的（`about`＝`pages/about.html` 的內容、Content-Type `text/html`，檔名＝目前的 slug），S3 找得到就不會 fallback；pages 裡的相對路徑（`../css/`）在根目錄一層剛好對得上。後台改了 slug 要重傳那一份。
 - [ ] 示意內容清乾淨：各頁 HTML 註解標「內容為 MOCK 示意」的那幾份、人名日期後面的「（示意）」「(placeholder)」、公司名「示意○○公司」（`CLAUDE.md` 規範 11）。
 - [x] **正式上線＝只讀後台、接不上要有 coming soon 的保護**（user 2026-11-25：「正式上綫的時候，會去掉 placeholder 的内容，只讀後臺，接不上的話，需要做 coming soon 的保護，但這會在蠻後面決定」）：**做法還沒定、很後面才決定，現在不要動**。到時候要一起想的：現在前台在三種情況會安靜地退回 HTML 的示意、畫面上分不出來——那一支查詢失敗或逾時、查詢裡有任何一個欄位／集合後台沒有（Directus 整串回 403）、那個集合一筆都沒有（`cms-pages.js list()`）；拿掉示意之後這三種各要顯示什麼（coming soon、空的、上次成功的那份＝`config/api.js saveLKG／readLKG` 現在沒人用）、是整站一個 coming soon 還是一頁一頁。在那之前「HTML 的內容＝備援」照舊。
